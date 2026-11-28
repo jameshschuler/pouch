@@ -1,0 +1,193 @@
+# Pouch
+
+A wishlist app that also organizes links. Use it for birthday, Christmas and baby shower lists, or for collections like CSS libraries and web comics.
+
+## Core ideas
+
+- Every user gets a generic wishlist by default. They can also create event lists (Christmas, baby shower, etc.).
+- Event lists can have a date. Lists are archived after the date, and members get a reminder before it.
+- A list can be for someone else, like a baby. The recipient has their own name and shipping address, separate from the owner.
+- The shipping address lets people buy for the recipient directly.
+- Adding an item from a URL shows a product preview and the price when possible.
+- Lists can be shared with other users, who get notifications when the list changes.
+- Lists can have a budget. The amount left goes down as items are marked bought.
+- Each list has one currency. Item prices and the budget all use it.
+
+## Accounts last
+
+Nobody has to make an account until a feature can't work without one.
+
+- Everyone starts with a Supabase anonymous session, created in the background. It has a real user ID, so anonymous users can own lists, be members and buy items like anyone else.
+- Their lists are saved on the server like anyone else's. They are never deleted.
+- Access is tied to the anonymous session in their browser. If they clear it or switch devices, a private edit link is how they get back in. Show it when a list is created.
+- The share link and the edit link must be hard to mix up. Security isn't a big concern for now, so this is just about avoiding mistakes:
+  - The main "Share" button only ever copies the share link (`/l/k3x9Qa`).
+  - The edit link lives in its own "Save this to get back in" spot, and looks different (`/edit/<long token>`).
+- Offer an email or Google sign-in at moments where it helps, never as a wall.
+- Signing up later keeps everything. Supabase links the anonymous user to the new account.
+
+Only these need an account:
+
+- **Email notifications:** need an email address. In-app notifications work without one.
+- **Private profiles:** invite-only means inviting a known account.
+- **Getting back in without the edit link:** for example, on a new phone.
+
+## Lists vs buckets
+
+Make them one thing: a single `list` table with a `kind` field.
+
+- `gift`: has buyers, claims, a budget and a recipient with a shipping address.
+- `collection`: just links and tags. Examples: links, shoes, system design, web/mobile design, unique CSS libraries, web comics, interview resources, movies, albums.
+
+Two separate tables would double the sharing, roles and API work for little gain.
+
+## Sharing
+
+There are two kinds of access.
+
+- **Members** have a role on the list. They join through an invite link, so they don't need an account either:
+  - `owner`: full control.
+  - `editor`: can add, edit and remove items.
+  - `viewer`: read only.
+- **Givers** are anyone with the share link. They can view items and mark one as bought. They never see a sign-up screen. Their anonymous session lets the API tell givers apart (for undoing claims and rate limits).
+
+Each list has its own share link. It uses a random slug (for example `pouch.app/l/k3x9Qa`), never the database ID. The slug is already short, so there's no need for a URL shortener.
+
+## Buying and the surprise rule
+
+- A buyer can tell the owner who they are, or stay anonymous.
+- A buyer can choose not to notify the owner at all, so the surprise isn't ruined.
+- Other givers always see that an item is already bought, so nobody buys it twice.
+- The recipient never sees purchases unless the buyer chose to tell them. Other members can see them (for example, the other parent on the baby's list).
+
+This rule touches most of the API, so build it in from the start.
+
+- A giver can undo their claim. The item becomes available again and the budget goes back up.
+- **Quantity:** an item can ask for more than one (for example, diapers ×10). Several claims can add up to the quantity.
+- **Group gifts:** several givers can each pay part of an expensive item. Their claim amounts add up to the price.
+- **Bad claims:** anyone with the link can mark items as bought, so a troll or a confused relative could ruin a list.
+  - Members who aren't the recipient can see and undo any claim.
+  - Claims are rate limited per giver.
+- **Claimed items:** if the owner deletes or edits an item that was already bought, the item is hidden instead of deleted. The buyer is notified.
+- **Giver signs up later:** their anonymous claims move to their new account. Supabase supports linking an anonymous user to a real account.
+
+**Known limit:** the owner can open their own share link in a private window and see what's been bought. Amazon lists have the same weakness. We accept it.
+
+## Profile and shipping address
+
+- A profile is private by default.
+- **Private:** only accounts the user invites can see it.
+- **Public:** anyone who can see one of the recipient's lists can see it. It is never listed or searchable.
+- The profile has no share link of its own. People reach it through a list.
+- The shipping address is only visible to people who can see the profile.
+
+## Notifications
+
+- In-app and email.
+- Members are notified when a list they're on changes.
+- Owners are notified of a purchase only when the buyer chose to tell them.
+- Buyers are notified when an item they bought is changed or removed.
+- Members get a reminder before a list's event date.
+
+## Adding items
+
+- **From a URL:** read the page's Open Graph tags and JSON-LD product data for the title, image and price. Fall back to an LLM only when those are missing.
+  - Big stores like Amazon often block scrapers. Manual entry must work from day one.
+  - Fetching user-submitted URLs lets someone make the server request internal addresses. Block private IP ranges, and limit redirects, response size and timeouts.
+- **From free text:** an LLM turns something like "Sony WH-1000XM5 headphones, black" into an item.
+- **From Claude or Gemini:** an MCP server exposes tools like "add item to list".
+
+## Data model
+
+- `list` (id, owner_id, kind, title, description, recipient_id, visibility, share_slug, budget, currency, event_date, archived_at, created_at, updated_at)
+- `item` (id, list_id, source, url, title, price, quantity, image_url, notes, metadata, hidden_at, created_at, updated_at)
+  - `source` is `url`, `manual` or `openlibrary`.
+  - `metadata` is JSON for type-specific details, like a book's author and ISBN.
+  - Prices use the list's currency.
+  - `hidden_at` is set when the owner removes an item that has claims.
+- `list_member` (list_id, user_id, role)
+  - `user_id` can be an anonymous user.
+- `list_invite` (token, list_id, role, created_by, created_at, revoked_at)
+  - Invite links for members, and the owner's private edit link. Opening one adds the current session as a member with that role.
+- `claim` (id, item_id, buyer_id, buyer_name, anonymous, notify_owner, quantity, amount, created_at)
+  - Undoing a claim deletes the row.
+- `notification` (id, user_id, list_id, type, payload, read_at, created_at)
+- `recipient` (id, user_id, name, shipping_address, visibility, created_by)
+  - A user's own profile is a recipient too, with `user_id` set. For someone without an account, like a baby, `user_id` is empty.
+  - `visibility` is `private` (invited accounts only) or `public` (anyone who can see one of the recipient's lists).
+- `recipient_share` (recipient_id, user_id, created_at)
+  - The invited accounts for a private profile.
+- `tag` (id, name)
+- `item_tag` (item_id, tag_id)
+
+The remaining budget is `list.budget` minus the sum of `claim.amount`, so it isn't stored.
+
+## Tech
+
+- **Web:** TanStack Start, shadcn/ui. Mobile friendly.
+  - Server rendering gives share links real preview cards (title, image) in iMessage, WhatsApp, etc.
+  - Start only renders pages and calls the Go API. No business logic in its server functions.
+- **API:** Go with Chi, kept separate from the web app so a mobile app can use it later. It checks Supabase login tokens (JWTs) and talks to Supabase Postgres.
+- **Database and auth:** Supabase.
+  - Google and a one-time email code. No passwords.
+  - Apple when the iOS app is built. Apple requires a privacy-focused sign-in option if the app offers Google.
+  - Anonymous sign-in by default for everyone.
+  - Row-level security is on for every table, with no rules. The browser's public Supabase key can't read anything, so only the Go API reaches the data. All permission checks live in Go.
+- **Hosting:** Render.
+  - Two web services from `render.yaml`: the Go API and the TanStack Start app.
+  - Database and auth stay on Supabase's hosted service.
+- **CI/CD:** GitHub Actions.
+  - Every PR runs format, lint, type check and tests for both apps.
+  - Render auto-deploys `main` only after CI passes.
+  - Database migrations run against Supabase from CI on merge to `main`, before deploy.
+
+## MVP: books
+
+Books come first. They use the same lists, items and sharing as everything else, not a separate system.
+
+The real use is managing my baby's books. Keep everything as simple as that needs.
+
+- **Search Open Library** to add a book with its title, author, cover and ISBN. Manual entry for books it doesn't have.
+  - The web app calls Open Library directly. No Go endpoint, no caching.
+  - Save the work (the book), not a specific edition. Show an ISBN when there is one. The same work can't be added to a list twice.
+- **Bookshelf** is a `collection` list of books.
+- **Book wishlist** is a `gift` list. Givers mark books as bought, with the surprise rule.
+- **Where to buy:** no store links. Givers buy wherever they like, using the title, author and ISBN shown.
+- **No prices for books.** Budgets don't apply to book lists.
+- No accounts needed, as with the rest of the app.
+- **Not in the MVP, on purpose:**
+  - Members can't undo bad claims, because members come in phase 3. The claim rate limit is the only protection.
+  - Removing a bought book hides it but doesn't tell the buyer, because notifications come in phase 3.
+
+## MVP pull requests
+
+Small PRs, each one working end to end and under a few hundred lines.
+
+1. **Scaffold:** one repo with `apps/api` (Go, Chi, a health check endpoint) and `apps/web` (TanStack Start, shadcn). Format, lint, type check, tests and GitHub Actions CI.
+2. **Deploy:** `render.yaml` for both services, auto-deploy on `main` after CI passes.
+3. **Database:** connect to the remote Supabase dev project (no local Supabase), migrations for `list` and `item`, row-level security on with no rules, sqlc for queries, migrations run from CI.
+4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
+5. **Create a list:** create a bookshelf or wishlist, and see your lists.
+6. **Edit link:** the private edit link and the "Save this to get back in" screen.
+7. **Book search:** Open Library search box in the web app.
+8. **Add and remove books:** from search or by hand. A book that's already bought is hidden, not deleted.
+9. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
+10. **Claims:** mark a book as bought, undo it, the surprise rule and the rate limit.
+
+## Phases
+
+1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, bookshelf, book wishlist, share link, givers claim books, the surprise rule.
+2. **Gift lists for anything:** add an item from a URL or by hand, previews and prices, quantity, budgets, group gifts.
+3. **Sharing:** members and roles with invite links, signing up from an anonymous session, recipients and shipping addresses, notifications, event dates.
+4. **Collections and AI:** other collection lists and tags, adding items from free text, MCP server.
+
+## Backlog
+
+- **Manage links.** A screen where owners see their invite and edit links and replace a leaked one with a new one. Low priority, since sharing the wrong link is low risk for now.
+
+## Decided
+
+- `kind` is fixed once a list is created. If needed later, add "copy items to a gift list" instead of converting.
+- Login is Google and email code. No passwords.
+- Accounts are never required until a feature can't work without one.
+- Each list has one currency.
