@@ -1,0 +1,52 @@
+package config
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	t.Setenv("PORT", "")
+	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+	t.Setenv("ALLOWED_ORIGINS", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Port != "8080" {
+		t.Errorf("Port = %q, want 8080", cfg.Port)
+	}
+	if !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:3000"}) {
+		t.Errorf("AllowedOrigins = %v, want [http://localhost:3000]", cfg.AllowedOrigins)
+	}
+}
+
+func TestLoadSplitsAllowedOrigins(t *testing.T) {
+	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+	t.Setenv("ALLOWED_ORIGINS", "https://pouch-web.onrender.com, http://localhost:3000,")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"https://pouch-web.onrender.com", "http://localhost:3000"}
+	if !slices.Equal(cfg.AllowedOrigins, want) {
+		t.Errorf("AllowedOrigins = %v, want %v", cfg.AllowedOrigins, want)
+	}
+}
+
+func TestLoadMissingSupabase(t *testing.T) {
+	t.Setenv("SUPABASE_URL", "")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "")
+
+	_, err := Load()
+	if err == nil {
+		t.Fatal("Load() error = nil, want missing env error")
+	}
+	if got, want := err.Error(), "missing required env: SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY"; got != want {
+		t.Errorf("error = %q, want %q", got, want)
+	}
+}
