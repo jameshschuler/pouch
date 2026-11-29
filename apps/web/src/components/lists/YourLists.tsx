@@ -1,0 +1,45 @@
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
+import { ErrorState } from "#/components/shared/ErrorState";
+import { buttonVariants } from "#/components/ui/button";
+import { listsQuery } from "#/lib/queries";
+import { ListCard } from "./ListCard";
+import { ListCardsSkeleton } from "./ListCardsSkeleton";
+import { ListsEmptyState } from "./ListsEmptyState";
+
+export function YourLists() {
+	const { data: lists, error, isPending, refetch } = useQuery(listsQuery);
+
+	return (
+		<section className="flex flex-col gap-4">
+			<div className="flex items-center justify-between gap-3">
+				<h1 className="text-lg font-semibold">Your lists</h1>
+				{lists && lists.length > 0 && (
+					<Link to="/lists/new" className={buttonVariants({ size: "sm" })}>
+						<Plus data-icon="inline-start" />
+						New list
+					</Link>
+				)}
+			</div>
+			{lists ? (
+				lists.length === 0 ? (
+					<ListsEmptyState />
+				) : (
+					<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						{lists.map((list) => (
+							<ListCard key={list.id} list={list} />
+						))}
+					</ul>
+				)
+			) : isPending ? (
+				<ListCardsSkeleton />
+			) : (
+				<ErrorState
+					message={`Couldn't load your lists: ${error?.message}`}
+					onRetry={() => refetch()}
+				/>
+			)}
+		</section>
+	);
+}

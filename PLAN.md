@@ -1,6 +1,6 @@
 # Pouch
 
-A wishlist app that also organizes links. Use it for birthday, Christmas and baby shower lists, or for collections like CSS libraries and web comics.
+A wishlist app: lists of things you want, shared by link so people can buy them for you. Use it for birthdays, Christmas and baby showers. It starts with books.
 
 ## Core ideas
 
@@ -32,14 +32,12 @@ Only these need an account:
 - **Private profiles:** invite-only means inviting a known account.
 - **Getting back in without the edit link:** for example, on a new phone.
 
-## Lists vs buckets
+## One kind of list
 
-Make them one thing: a single `list` table with a `kind` field.
+Every list is a wishlist: things someone wants, which people with the share link can buy. There are no separate bookshelves, collections or link buckets.
 
-- `gift`: has buyers, claims, a budget and a recipient with a shipping address.
-- `collection`: just links and tags. Examples: links, shoes, system design, web/mobile design, unique CSS libraries, web comics, interview resources, movies, albums.
-
-Two separate tables would double the sharing, roles and API work for little gain.
+- The first version had a `kind` (gift or collection). It was dropped in migration `00002_drop_list_kind.sql`.
+- If "books we already have" is ever needed, it fits better as a state on an item (for example "got it") than as a second kind of list.
 
 ## Sharing
 
@@ -99,7 +97,7 @@ This rule touches most of the API, so build it in from the start.
 
 ## Data model
 
-- `list` (id, owner_id, kind, title, description, recipient_id, visibility, share_slug, budget, currency, event_date, archived_at, created_at, updated_at)
+- `list` (id, owner_id, title, description, recipient_id, visibility, share_slug, budget, currency, event_date, archived_at, created_at, updated_at)
 - `item` (id, list_id, source, url, title, price, quantity, image_url, notes, metadata, hidden_at, created_at, updated_at)
   - `source` is `url`, `manual` or `openlibrary`.
   - `metadata` is JSON for type-specific details, like a book's author and ISBN.
@@ -141,6 +139,19 @@ The remaining budget is `list.budget` minus the sum of `claim.amount`, so it isn
   - Render auto-deploys `main` only after CI passes.
   - Database migrations (goose) run in Render's pre-deploy step. A failed migration stops the deploy. CI runs them up, down to zero and back up against a throwaway Postgres.
 
+## Layout
+
+Mobile first, with a real desktop layout. On a phone it should feel like an app, and later install as one (PWA).
+
+- **Width.** Full width on a phone. On a desktop the content area is up to 1024px (`max-w-5xl`), and the header lines up with it.
+- **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
+- **Screens:**
+  - **Your lists** (`/`): one card per list with its title and book count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
+  - **New list** (`/lists/new`): a full page form, not a popup. Popups are cramped on phones and awkward in an installed app. The form stays narrow (448px) on a desktop.
+  - **List** (`/lists/:id`): the title and the books. Full width, so book covers can sit in a grid on a desktop.
+- **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
+- **PWA later**, as its own PR: web manifest, icons, Apple meta tags, and an offline fallback page.
+
 ## MVP: books
 
 Books come first. They use the same lists, items and sharing as everything else, not a separate system.
@@ -150,8 +161,7 @@ The real use is managing my baby's books. Keep everything as simple as that need
 - **Search Open Library** to add a book with its title, author, cover and ISBN. Manual entry for books it doesn't have.
   - The web app calls Open Library directly. No Go endpoint, no caching.
   - Save the work (the book), not a specific edition. Show an ISBN when there is one. The same work can't be added to a list twice.
-- **Bookshelf** is a `collection` list of books.
-- **Book wishlist** is a `gift` list. Givers mark books as bought, with the surprise rule.
+- **Book wishlist:** givers mark books as bought, with the surprise rule.
 - **Where to buy:** no store links. Givers buy wherever they like, using the title, author and ISBN shown.
 - **No prices for books.** Budgets don't apply to book lists.
 - No accounts needed, as with the rest of the app.
@@ -168,7 +178,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 3. **Database:** connect to the remote Supabase dev project (no local Supabase), a `pouch` schema with `lists` and `items`, row-level security on with no rules, migrations run on deploy.
    - sqlc arrives with the first query, in the create-a-list PR.
 4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
-5. **Create a list:** create a bookshelf or wishlist, and see your lists.
+5. **Create a list:** create a list, and see your lists.
 6. **Edit link:** the private edit link and the "Save this to get back in" screen.
 7. **Book search:** Open Library search box in the web app.
 8. **Add and remove books:** from search or by hand. A book that's already bought is hidden, not deleted.
@@ -177,10 +187,10 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 ## Phases
 
-1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, bookshelf, book wishlist, share link, givers claim books, the surprise rule.
+1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, book wishlists, share link, givers claim books, the surprise rule.
 2. **Gift lists for anything:** add an item from a URL or by hand, previews and prices, quantity, budgets, group gifts.
 3. **Sharing:** members and roles with invite links, signing up from an anonymous session, recipients and shipping addresses, notifications, event dates.
-4. **Collections and AI:** other collection lists and tags, adding items from free text, MCP server.
+4. **AI:** adding items from free text, MCP server.
 
 ## Backlog
 
@@ -194,7 +204,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 ## Decided
 
-- `kind` is fixed once a list is created. If needed later, add "copy items to a gift list" instead of converting.
+- Every list is a wishlist. No bookshelves or collections.
 - Login is Google and email code. No passwords.
 - Accounts are never required until a feature can't work without one.
 - Each list has one currency.

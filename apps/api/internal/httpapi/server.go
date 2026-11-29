@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+	"github.com/google/uuid"
+	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
 )
 
@@ -13,7 +16,18 @@ type Authenticator interface {
 	Middleware(http.Handler) http.Handler
 }
 
-func NewHandler(authenticator Authenticator, allowedOrigins []string) http.Handler {
+type ListStore interface {
+	CreateList(ctx context.Context, arg db.CreateListParams) (db.List, error)
+	ListListsForOwner(ctx context.Context, ownerID uuid.UUID) ([]db.ListListsForOwnerRow, error)
+	GetListForOwner(ctx context.Context, arg db.GetListForOwnerParams) (db.List, error)
+}
+
+type Server struct {
+	lists ListStore
+}
+
+func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []string) http.Handler {
+	s := &Server{lists: lists}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -28,6 +42,9 @@ func NewHandler(authenticator Authenticator, allowedOrigins []string) http.Handl
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Use(authenticator.Middleware)
 		r.Get("/me", getMe)
+		r.Get("/lists", handle(s.listLists))
+		r.Post("/lists", handle(s.createList))
+		r.Get("/lists/{id}", handle(s.getList))
 	})
 
 	return router

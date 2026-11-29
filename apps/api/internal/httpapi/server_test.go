@@ -23,10 +23,16 @@ func (f fakeAuthenticator) Middleware(next http.Handler) http.Handler {
 	})
 }
 
+var testUser = auth.User{ID: uuid.MustParse("6f1c2a4e-8d3b-4c5a-9e7f-1a2b3c4d5e6f"), Anonymous: true}
+
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	user := auth.User{ID: uuid.MustParse("6f1c2a4e-8d3b-4c5a-9e7f-1a2b3c4d5e6f"), Anonymous: true}
-	srv := httptest.NewServer(NewHandler(fakeAuthenticator{user: user}, []string{allowedOrigin}))
+	return newTestServerWith(t, &fakeQueries{})
+}
+
+func newTestServerWith(t *testing.T, queries *fakeQueries) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(NewHandler(queries, fakeAuthenticator{user: testUser}, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 	return srv
 }

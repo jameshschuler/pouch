@@ -1,8 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { Me } from "#/types/api";
+import type { List, ListSummary } from "#/types/api";
 import { api } from "./api";
 
-export const meQuery = queryOptions({
-	queryKey: ["me"],
-	queryFn: () => api<Me>("/me"),
+export const listsQuery = queryOptions({
+	queryKey: ["lists"],
+	queryFn: () => api<ListSummary[]>("/lists"),
 });
+
+export const listQuery = (id: string) =>
+	queryOptions({
+		queryKey: ["lists", id],
+		queryFn: () => api<List>(`/lists/${encodeURIComponent(id)}`),
+	});
