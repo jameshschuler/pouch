@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	Port                   string
+	DatabaseURL            string
 	SupabaseURL            string
 	SupabasePublishableKey string
 	AllowedOrigins         []string
@@ -16,12 +17,16 @@ type Config struct {
 func Load() (Config, error) {
 	cfg := Config{
 		Port:                   getenv("PORT", "8080"),
+		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		SupabaseURL:            os.Getenv("SUPABASE_URL"),
 		SupabasePublishableKey: os.Getenv("SUPABASE_PUBLISHABLE_KEY"),
 		AllowedOrigins:         splitList(getenv("ALLOWED_ORIGINS", "http://localhost:3000")),
 	}
 
 	var missing []string
+	if cfg.DatabaseURL == "" {
+		missing = append(missing, "DATABASE_URL")
+	}
 	if cfg.SupabaseURL == "" {
 		missing = append(missing, "SUPABASE_URL")
 	}
