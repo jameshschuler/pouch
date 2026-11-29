@@ -6,7 +6,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000 --strictPort",
+    "dev": "PORT=3000 vite dev --strictPort",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "format": "biome format --write",

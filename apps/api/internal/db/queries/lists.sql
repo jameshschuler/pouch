@@ -1,6 +1,6 @@
 -- name: CreateList :one
-insert into pouch.lists (owner_id, kind, title, share_slug)
-values ($1, $2, $3, $4)
+insert into pouch.lists (owner_id, title, share_slug)
+values ($1, $2, $3)
 returning *;
 
 -- name: ListListsForOwner :many

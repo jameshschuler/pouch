@@ -1,4 +1,10 @@
-export interface Me {
+export interface List {
 	id: string;
-	anonymous: boolean;
+	title: string;
+	shareSlug: string;
+	createdAt: string;
+}
+
+export interface ListSummary extends List {
+	itemCount: number;
 }

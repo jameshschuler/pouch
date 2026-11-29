@@ -42,7 +42,7 @@ func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: listID, OwnerID: arg.OwnerID, Kind: arg.Kind, Title: arg.Title, ShareSlug: arg.ShareSlug, CreatedAt: createdAt}, nil
+	return db.List{ID: listID, OwnerID: arg.OwnerID, Title: arg.Title, ShareSlug: arg.ShareSlug, CreatedAt: createdAt}, nil
 }
 
 func (f *fakeQueries) ListListsForOwner(_ context.Context, ownerID uuid.UUID) ([]db.ListListsForOwnerRow, error) {
@@ -55,7 +55,7 @@ func (f *fakeQueries) GetListForOwner(_ context.Context, arg db.GetListForOwnerP
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: arg.ID, OwnerID: arg.OwnerID, Kind: db.ListKindCollection, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, nil
+	return db.List{ID: arg.ID, OwnerID: arg.OwnerID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, nil
 }
 
 func do(t *testing.T, method, url, body string) (int, string) {
@@ -80,7 +80,7 @@ func TestCreateList(t *testing.T) {
 	queries := &fakeQueries{}
 	srv := newTestServerWith(t, queries)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"kind":"gift","title":"  Baby's wishlist  "}`)
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"  Baby's wishlist  "}`)
 
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
@@ -99,7 +99,7 @@ func TestCreateList(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != listID || got.Kind != db.ListKindGift || got.ShareSlug != queries.created.ShareSlug {
+	if got.ID != listID || got.ShareSlug != queries.created.ShareSlug {
 		t.Errorf("response = %+v", got)
 	}
 }
@@ -110,13 +110,12 @@ func TestCreateListRejectsBadInput(t *testing.T) {
 		body    string
 		wantErr string
 	}{
-		{"unknown kind", `{"kind":"shoes","title":"Sneakers"}`, "kind must be gift or collection"},
-		{"missing kind", `{"title":"Bedtime books"}`, "kind must be gift or collection"},
-		{"blank title", `{"kind":"collection","title":"   "}`, "title is required"},
-		{"title too long", `{"kind":"collection","title":"` + strings.Repeat("a", 101) + `"}`, "title must be 100 characters or fewer"},
-		{"unknown field", `{"kind":"collection","title":"Bedtime books","budget":50}`, "invalid request body"},
-		{"not json", `kind=collection`, "invalid request body"},
-		{"trailing data", `{"kind":"collection","title":"Bedtime books"}{"kind":"gift"}`, "invalid request body"},
+		{"missing title", `{}`, "title is required"},
+		{"blank title", `{"title":"   "}`, "title is required"},
+		{"title too long", `{"title":"` + strings.Repeat("a", 101) + `"}`, "title must be 100 characters or fewer"},
+		{"unknown field", `{"title":"Bedtime books","kind":"gift"}`, "invalid request body"},
+		{"not json", `title=Bedtime+books`, "invalid request body"},
+		{"trailing data", `{"title":"Bedtime books"}{"title":"Again"}`, "invalid request body"},
 	}
 
 	for _, tt := range tests {
@@ -143,7 +142,7 @@ func TestCreateListRejectsHugeBody(t *testing.T) {
 	queries := &fakeQueries{}
 	srv := newTestServerWith(t, queries)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"kind":"collection","title":"`+strings.Repeat("a", maxBodyBytes)+`"}`)
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"`+strings.Repeat("a", maxBodyBytes)+`"}`)
 
 	if status != http.StatusRequestEntityTooLarge || body != `{"error":"request body is too large"}` {
 		t.Errorf("got %d %s, want 413 request body is too large", status, body)
@@ -168,7 +167,7 @@ func TestCreateListRetriesTakenSlug(t *testing.T) {
 			queries := &fakeQueries{createErrs: tt.errs}
 			srv := newTestServerWith(t, queries)
 
-			status, _ := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"kind":"collection","title":"Bedtime books"}`)
+			status, _ := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"Bedtime books"}`)
 
 			if status != tt.wantStatus {
 				t.Errorf("status = %d, want %d", status, tt.wantStatus)
@@ -187,7 +186,7 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 	srv := newTestServerWith(t, &fakeQueries{})
 	title := strings.Repeat("é", 100)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"kind":"collection","title":"`+title+`"}`)
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"`+title+`"}`)
 
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
@@ -196,7 +195,7 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 
 func TestListLists(t *testing.T) {
 	queries := &fakeQueries{lists: []db.ListListsForOwnerRow{
-		{List: db.List{ID: listID, Kind: db.ListKindCollection, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, ItemCount: 12},
+		{List: db.List{ID: listID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, ItemCount: 12},
 	}}
 	srv := newTestServerWith(t, queries)
 
@@ -208,7 +207,7 @@ func TestListLists(t *testing.T) {
 	if queries.listsOwner != testUser.ID {
 		t.Errorf("owner = %s, want %s", queries.listsOwner, testUser.ID)
 	}
-	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","kind":"collection","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
+	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
@@ -236,7 +235,7 @@ func TestGetList(t *testing.T) {
 	if queries.getParams != (db.GetListForOwnerParams{ID: listID, OwnerID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in owner", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","kind":"collection","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z"}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z"}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}

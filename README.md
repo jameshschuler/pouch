@@ -1,6 +1,6 @@
 # Pouch
 
-Bookshelves and book wishlists, shared by link. See [PLAN.md](PLAN.md).
+Book wishlists, shared by link so people can buy for you. See [PLAN.md](PLAN.md).
 
 ## Layout
 
@@ -20,13 +20,12 @@ Ctrl-C stops both. If one fails to start (including port 3000 already being in u
 
 ## API
 
-Copy `.env.example` to `.env` and fill it in. Go doesn't read `.env` itself, so load it into the shell first.
+Copy `.env.example` to `.env` and fill it in. Go doesn't read `.env` itself, so the commands that need it load it in a subshell. That keeps the database URL and keys out of your terminal's environment.
 
 ```sh
 cd apps/api
-set -a && . ./.env && set +a
-go run ./cmd/migrate up      # also: down, reset, status
-go run ./cmd/server          # http://localhost:8080/health
+(set -a && . ./.env && go run ./cmd/migrate up)   # also: down, reset, status
+(set -a && . ./.env && go run ./cmd/server)       # http://localhost:8080/health
 go test ./...
 golangci-lint run ./...
 ```

@@ -21,11 +21,10 @@ import (
 const maxTitleLength = 100
 
 type listResponse struct {
-	ID        uuid.UUID   `json:"id"`
-	Kind      db.ListKind `json:"kind"`
-	Title     string      `json:"title"`
-	ShareSlug string      `json:"shareSlug"`
-	CreatedAt time.Time   `json:"createdAt"`
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	ShareSlug string    `json:"shareSlug"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 type listSummaryResponse struct {
@@ -34,7 +33,7 @@ type listSummaryResponse struct {
 }
 
 func newListResponse(list db.List) listResponse {
-	return listResponse{ID: list.ID, Kind: list.Kind, Title: list.Title, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
+	return listResponse{ID: list.ID, Title: list.Title, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
 }
 
 func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
@@ -52,14 +51,10 @@ func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Kind  db.ListKind `json:"kind"`
-		Title string      `json:"title"`
+		Title string `json:"title"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
-	}
-	if body.Kind != db.ListKindGift && body.Kind != db.ListKindCollection {
-		return badRequest("kind must be gift or collection")
 	}
 	title := strings.TrimSpace(body.Title)
 	if title == "" {
@@ -69,7 +64,7 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 		return badRequest("title must be 100 characters or fewer")
 	}
 
-	params := db.CreateListParams{OwnerID: auth.FromContext(r.Context()).ID, Kind: body.Kind, Title: title}
+	params := db.CreateListParams{OwnerID: auth.FromContext(r.Context()).ID, Title: title}
 	list, err := s.createListWithUniqueSlug(r.Context(), params)
 	if err != nil {
 		return fmt.Errorf("create list: %w", err)

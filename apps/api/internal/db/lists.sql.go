@@ -12,30 +12,23 @@ import (
 )
 
 const createList = `-- name: CreateList :one
-insert into pouch.lists (owner_id, kind, title, share_slug)
-values ($1, $2, $3, $4)
-returning id, owner_id, kind, title, description, share_slug, created_at, updated_at
+insert into pouch.lists (owner_id, title, share_slug)
+values ($1, $2, $3)
+returning id, owner_id, title, description, share_slug, created_at, updated_at
 `
 
 type CreateListParams struct {
 	OwnerID   uuid.UUID `json:"ownerId"`
-	Kind      ListKind  `json:"kind"`
 	Title     string    `json:"title"`
 	ShareSlug string    `json:"shareSlug"`
 }
 
 func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (List, error) {
-	row := q.db.QueryRow(ctx, createList,
-		arg.OwnerID,
-		arg.Kind,
-		arg.Title,
-		arg.ShareSlug,
-	)
+	row := q.db.QueryRow(ctx, createList, arg.OwnerID, arg.Title, arg.ShareSlug)
 	var i List
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.Kind,
 		&i.Title,
 		&i.Description,
 		&i.ShareSlug,
@@ -46,7 +39,7 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (List, e
 }
 
 const getListForOwner = `-- name: GetListForOwner :one
-select id, owner_id, kind, title, description, share_slug, created_at, updated_at from pouch.lists
+select id, owner_id, title, description, share_slug, created_at, updated_at from pouch.lists
 where id = $1 and owner_id = $2
 `
 
@@ -61,7 +54,6 @@ func (q *Queries) GetListForOwner(ctx context.Context, arg GetListForOwnerParams
 	err := row.Scan(
 		&i.ID,
 		&i.OwnerID,
-		&i.Kind,
 		&i.Title,
 		&i.Description,
 		&i.ShareSlug,
@@ -72,7 +64,7 @@ func (q *Queries) GetListForOwner(ctx context.Context, arg GetListForOwnerParams
 }
 
 const listListsForOwner = `-- name: ListListsForOwner :many
-select l.id, l.owner_id, l.kind, l.title, l.description, l.share_slug, l.created_at, l.updated_at,
+select l.id, l.owner_id, l.title, l.description, l.share_slug, l.created_at, l.updated_at,
   count(i.id) filter (where i.hidden_at is null) as item_count
 from pouch.lists l
 left join pouch.items i on i.list_id = l.id
@@ -98,7 +90,6 @@ func (q *Queries) ListListsForOwner(ctx context.Context, ownerID uuid.UUID) ([]L
 		if err := rows.Scan(
 			&i.List.ID,
 			&i.List.OwnerID,
-			&i.List.Kind,
 			&i.List.Title,
 			&i.List.Description,
 			&i.List.ShareSlug,

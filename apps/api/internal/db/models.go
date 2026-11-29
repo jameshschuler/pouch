@@ -54,48 +54,6 @@ func (ns NullItemSource) Value() (driver.Value, error) {
 	return string(ns.ItemSource), nil
 }
 
-type ListKind string
-
-const (
-	ListKindGift       ListKind = "gift"
-	ListKindCollection ListKind = "collection"
-)
-
-func (e *ListKind) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = ListKind(s)
-	case string:
-		*e = ListKind(s)
-	default:
-		return fmt.Errorf("unsupported scan type for ListKind: %T", src)
-	}
-	return nil
-}
-
-type NullListKind struct {
-	ListKind ListKind `json:"pouchListKind"`
-	Valid    bool     `json:"valid"` // Valid is true if ListKind is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullListKind) Scan(value interface{}) error {
-	if value == nil {
-		ns.ListKind, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.ListKind.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullListKind) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.ListKind), nil
-}
-
 type Item struct {
 	ID         uuid.UUID  `json:"id"`
 	ListID     uuid.UUID  `json:"listId"`
@@ -113,7 +71,6 @@ type Item struct {
 type List struct {
 	ID          uuid.UUID `json:"id"`
 	OwnerID     uuid.UUID `json:"ownerId"`
-	Kind        ListKind  `json:"kind"`
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
 	ShareSlug   string    `json:"shareSlug"`

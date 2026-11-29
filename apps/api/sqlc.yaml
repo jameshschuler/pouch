@@ -34,9 +34,6 @@ sql:
         rename:
           pouch_list: List
           pouch_item: Item
-          pouch_list_kind: ListKind
           pouch_item_source: ItemSource
-          pouch_list_kind_gift: ListKindGift
-          pouch_list_kind_collection: ListKindCollection
           pouch_item_source_manual: ItemSourceManual
           pouch_item_source_openlibrary: ItemSourceOpenLibrary
