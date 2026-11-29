@@ -184,6 +184,12 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 ## Backlog
 
+- **Scan a book's barcode to add it.** Point the phone camera at the barcode on the back of a book, look it up, and add it to a list.
+  - Book barcodes are the ISBN (EAN-13, starting 978 or 979). Open Library looks it up by ISBN and gives the edition, which links to its work.
+  - The list already rejects the same work twice, so scanning a book that's on the list says "already on this list" instead of adding it again.
+  - The browser's built-in barcode reader (`BarcodeDetector`) isn't in Safari on iPhone, so this needs a small scanning library as a fallback.
+  - Typing the ISBN by hand is the fallback when the camera can't read it.
+
 - **Manage links.** A screen where owners see their invite and edit links and replace a leaked one with a new one. Low priority, since sharing the wrong link is low risk for now.
 
 ## Decided

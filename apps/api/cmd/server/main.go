@@ -10,21 +10,24 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jameshschuler/pouch/apps/api/internal/server"
+	"github.com/jameshschuler/pouch/apps/api/internal/auth"
+	"github.com/jameshschuler/pouch/apps/api/internal/config"
+	"github.com/jameshschuler/pouch/apps/api/internal/httpapi"
 )
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	cfg, err := config.Load()
+	if err != nil {
+		logger.Error("load config", "err", err)
+		os.Exit(1)
 	}
 
 	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           server.New(),
+		Addr:              ":" + cfg.Port,
+		Handler:           httpapi.NewHandler(auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), cfg.AllowedOrigins),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

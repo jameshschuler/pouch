@@ -13,6 +13,12 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
 
   - type: web
     name: pouch-web
@@ -24,3 +30,10 @@ services:
     startCommand: pnpm start
     healthCheckPath: /health
     autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: VITE_API_URL
+        sync: false

@@ -1,0 +1,108 @@
+package auth
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
+)
+
+type User struct {
+	ID        uuid.UUID
+	Anonymous bool
+}
+
+type contextKey struct{}
+
+var errInvalidToken = errors.New("invalid token")
+
+type Supabase struct {
+	userURL        string
+	publishableKey string
+	client         *http.Client
+}
+
+func NewSupabase(supabaseURL, publishableKey string) *Supabase {
+	return &Supabase{
+		userURL:        strings.TrimRight(supabaseURL, "/") + "/auth/v1/user",
+		publishableKey: publishableKey,
+		client:         &http.Client{Timeout: 5 * time.Second},
+	}
+}
+
+func (s *Supabase) Middleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if !ok || token == "" {
+			httpjson.Error(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+
+		user, err := s.user(r.Context(), token)
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		if errors.Is(err, errInvalidToken) {
+			httpjson.Error(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		if err != nil {
+			slog.Error("verify token", "err", err)
+			httpjson.Error(w, http.StatusBadGateway, "could not verify session")
+			return
+		}
+
+		next.ServeHTTP(w, r.WithContext(WithUser(r.Context(), user)))
+	})
+}
+
+func (s *Supabase) user(ctx context.Context, token string) (User, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.userURL, nil)
+	if err != nil {
+		return User{}, err
+	}
+	req.Header.Set("apikey", s.publishableKey)
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	res, err := s.client.Do(req)
+	if err != nil {
+		return User{}, fmt.Errorf("call supabase: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	switch res.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return User{}, errInvalidToken
+	default:
+		return User{}, fmt.Errorf("supabase returned %d", res.StatusCode)
+	}
+
+	var body struct {
+		ID          uuid.UUID `json:"id"`
+		IsAnonymous bool      `json:"is_anonymous"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		return User{}, fmt.Errorf("decode supabase user: %w", err)
+	}
+	if body.ID == uuid.Nil {
+		return User{}, errors.New("supabase user has no id")
+	}
+	return User{ID: body.ID, Anonymous: body.IsAnonymous}, nil
+}
+
+func WithUser(ctx context.Context, user User) context.Context {
+	return context.WithValue(ctx, contextKey{}, user)
+}
+
+func FromContext(ctx context.Context) User {
+	user, _ := ctx.Value(contextKey{}).(User)
+	return user
+}
