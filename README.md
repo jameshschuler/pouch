@@ -7,6 +7,17 @@ Bookshelves and book wishlists, shared by link. See [PLAN.md](PLAN.md).
 - `apps/api`: Go API (Chi).
 - `apps/web`: TanStack Start web app (shadcn/ui, Base UI).
 
+## Run both
+
+Set up each app's `.env` first (below). Then, from the repo root:
+
+```sh
+pnpm install             # also installs apps/web
+pnpm dev                 # API on :8080, web on :3000
+```
+
+Ctrl-C stops both. If one fails to start (including port 3000 already being in use), the other stops too.
+
 ## API
 
 Copy `.env.example` to `.env` and fill it in. Go doesn't read `.env` itself, so load it into the shell first.
