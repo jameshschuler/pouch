@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: pouch-api
+    runtime: go
+    plan: 0.5c-512mb
+    branch: main
+    rootDir: apps/api
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o api .
+    startCommand: ./api
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+
+  - type: web
+    name: pouch-web
+    runtime: node
+    plan: 0.5c-512mb
+    branch: main
+    rootDir: apps/web
+    buildCommand: corepack enable pnpm && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
