@@ -26,3 +26,7 @@ pnpm check               # format and lint (Biome)
 pnpm typecheck
 pnpm test
 ```
+
+## Deploy
+
+Both apps run on Render, defined in [render.yaml](render.yaml). Render deploys `main` after CI passes. A service only redeploys when files in its own folder change, so a change to only a root file (like `.nvmrc` or CI) deploys nothing.
