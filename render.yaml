@@ -5,10 +5,14 @@ services:
     plan: 0.5c-512mb
     branch: main
     rootDir: apps/api
-    buildCommand: go build -tags netgo -ldflags '-s -w' -o api .
-    startCommand: ./api
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o bin/server ./cmd/server && go build -tags netgo -ldflags '-s -w' -o bin/migrate ./cmd/migrate
+    preDeployCommand: ./bin/migrate up
+    startCommand: ./bin/server
     healthCheckPath: /health
     autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
 
   - type: web
     name: pouch-web

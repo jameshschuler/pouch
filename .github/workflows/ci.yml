@@ -34,6 +34,64 @@ jobs:
       - name: Build
         run: go build ./...
 
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: Stub Supabase auth schema and roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin;
+          create schema auth;
+          create table auth.users (id uuid primary key default gen_random_uuid());
+          create schema pouch;
+          grant usage on schema pouch to anon, authenticated;
+          alter default privileges in schema pouch grant all on tables to anon, authenticated;
+          SQL
+      - name: Up
+        run: go run ./cmd/migrate up
+      - name: Down to zero and back up
+        run: |
+          go run ./cmd/migrate reset
+          go run ./cmd/migrate up
+          go run ./cmd/migrate status
+      - name: Every pouch table is closed to API roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
+          select bool_and(
+            c.relrowsecurity
+            and not has_table_privilege('anon', c.oid, 'select,insert,update,delete')
+            and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
+          )
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'pouch' and c.relkind = 'r';
+          SQL
+
   web:
     runs-on: ubuntu-latest
     defaults:
@@ -62,10 +120,11 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [api, web]
+    needs: [api, migrations, web]
     runs-on: ubuntu-latest
     steps:
       - name: Check job results
         run: |
           test "${{ needs.api.result }}" = success
+          test "${{ needs.migrations.result }}" = success
           test "${{ needs.web.result }}" = success

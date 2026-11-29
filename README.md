@@ -9,14 +9,22 @@ Bookshelves and book wishlists, shared by link. See [PLAN.md](PLAN.md).
 
 ## API
 
+Copy `.env.example` to `.env` and fill it in. Go doesn't read `.env` itself, so load it into the shell first.
+
 ```sh
 cd apps/api
-go run .                 # http://localhost:8080/health
+set -a && . ./.env && set +a
+go run ./cmd/migrate up      # also: down, reset, status
+go run ./cmd/server          # http://localhost:8080/health
 go test ./...
 golangci-lint run ./...
 ```
 
+All tables live in the `pouch` schema. Migrations are in `apps/api/migrations` and run once per deploy, before the new version goes live.
+
 ## Web
+
+Copy `.env.example` to `.env` and fill it in. Vite reads it automatically.
 
 ```sh
 cd apps/web

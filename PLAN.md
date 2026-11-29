@@ -139,7 +139,7 @@ The remaining budget is `list.budget` minus the sum of `claim.amount`, so it isn
 - **CI/CD:** GitHub Actions.
   - Every PR runs format, lint, type check and tests for both apps.
   - Render auto-deploys `main` only after CI passes.
-  - Database migrations run against Supabase from CI on merge to `main`, before deploy.
+  - Database migrations (goose) run in Render's pre-deploy step. A failed migration stops the deploy. CI runs them up, down to zero and back up against a throwaway Postgres.
 
 ## MVP: books
 
@@ -165,7 +165,8 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 1. **Scaffold:** one repo with `apps/api` (Go, Chi, a health check endpoint) and `apps/web` (TanStack Start, shadcn). Format, lint, type check, tests and GitHub Actions CI.
 2. **Deploy:** `render.yaml` for both services, auto-deploy on `main` after CI passes.
-3. **Database:** connect to the remote Supabase dev project (no local Supabase), migrations for `list` and `item`, row-level security on with no rules, sqlc for queries, migrations run from CI.
+3. **Database:** connect to the remote Supabase dev project (no local Supabase), a `pouch` schema with `lists` and `items`, row-level security on with no rules, migrations run on deploy.
+   - sqlc arrives with the first query, in the create-a-list PR.
 4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
 5. **Create a list:** create a bookshelf or wishlist, and see your lists.
 6. **Edit link:** the private edit link and the "Save this to get back in" screen.
