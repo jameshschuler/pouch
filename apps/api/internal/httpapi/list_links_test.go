@@ -18,7 +18,7 @@ func TestOpenEditLink(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusOK, body)
 	}
-	if queries.joinParams != (db.JoinListByEditTokenParams{EditToken: editToken, UserID: testUser.ID}) {
+	if queries.joinParams != (db.JoinListByTokenParams{Role: db.MemberRoleOwner, Token: editToken, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the token and the signed-in user", queries.joinParams)
 	}
 	if want := `{"shareSlug":"k3x9QaB2cD"}`; body != want {
@@ -47,7 +47,7 @@ func TestOpenEditLinkRejectsBadInput(t *testing.T) {
 			if status != http.StatusBadRequest || body != `{"error":"`+tt.wantErr+`"}` {
 				t.Errorf("got %d %s, want 400 %s", status, body, tt.wantErr)
 			}
-			if queries.joinParams != (db.JoinListByEditTokenParams{}) {
+			if queries.joinParams != (db.JoinListByTokenParams{}) {
 				t.Error("JoinListByEditToken was called for invalid input")
 			}
 		})
@@ -75,5 +75,29 @@ func TestOpenEditLinkErrors(t *testing.T) {
 				t.Errorf("got %d %s, want %d %s", status, body, tt.wantStatus, tt.wantBody)
 			}
 		})
+	}
+}
+
+func TestOpenCollaboratorLink(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/collaborator-links/open", `{"token":"`+collabTok+`"}`)
+
+	if status != http.StatusOK || body != `{"shareSlug":"k3x9QaB2cD"}` {
+		t.Fatalf("got %d %s, want 200 with the share slug", status, body)
+	}
+	if queries.joinParams != (db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: collabTok, UserID: testUser.ID}) {
+		t.Errorf("params = %+v, want the editor role", queries.joinParams)
+	}
+}
+
+func TestOpenCollaboratorLinkNotFound(t *testing.T) {
+	srv := newTestServerWith(t, &fakeQueries{err: pgx.ErrNoRows})
+
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/collaborator-links/open", `{"token":"nope"}`)
+
+	if status != http.StatusNotFound || body != `{"error":"collaborator link not found"}` {
+		t.Errorf("got %d %s, want 404 collaborator link not found", status, body)
 	}
 }

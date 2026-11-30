@@ -33,7 +33,7 @@ func (s *Server) getSharedList(w http.ResponseWriter, r *http.Request) error {
 
 	res := sharedListResponse{Title: list.Title, Type: list.Type, Items: make([]itemResponse, 0, len(items))}
 	for _, item := range items {
-		res.Items = append(res.Items, newItemResponse(item))
+		res.Items = append(res.Items, newItemResponse(item, uuid.Nil))
 	}
 	httpjson.Write(w, http.StatusOK, res)
 	return nil
@@ -52,6 +52,6 @@ func (s *Server) setBought(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("set item bought: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newItemResponse(item))
+	httpjson.Write(w, http.StatusOK, newItemResponse(item, uuid.Nil))
 	return nil
 }

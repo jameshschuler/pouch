@@ -1,4 +1,4 @@
-import type { Item, ListType } from "#/types/api";
+import type { Item, ListType, MemberRole } from "#/types/api";
 
 export function formatItemCount(count: number): string {
 	return count === 1 ? "1 item" : `${count} items`;
@@ -67,4 +67,8 @@ export function splitBought(items: Item[]): { toBuy: Item[]; bought: Item[] } {
 		toBuy: items.filter((item) => item.boughtAt === null),
 		bought: items.filter((item) => item.boughtAt !== null),
 	};
+}
+
+export function canRemoveItem(role: MemberRole, item: Item): boolean {
+	return role === "owner" || item.addedByYou;
 }

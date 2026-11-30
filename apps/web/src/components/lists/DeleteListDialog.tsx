@@ -1,23 +1,28 @@
-import { Trash2Icon } from "lucide-react";
 import { ConfirmDialog } from "#/components/shared/ConfirmDialog";
-import { Button } from "#/components/ui/button";
 import { useDeleteList } from "#/hooks/useDeleteList";
 import { formatItemCount } from "#/lib/lists";
 import type { List } from "#/types/api";
 
-export function DeleteListButton({ list }: { list: List }) {
+interface DeleteListDialogProps {
+	list: List;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}
+
+export function DeleteListDialog({
+	list,
+	open,
+	onOpenChange,
+}: DeleteListDialogProps) {
 	const deleteList = useDeleteList();
 
 	return (
 		<ConfirmDialog
-			trigger={
-				<Button variant="destructive" size="icon" aria-label="Delete list">
-					<Trash2Icon />
-				</Button>
-			}
+			open={open}
+			onOpenChange={onOpenChange}
 			title={`Delete ${list.title}?`}
 			description={`This deletes the list and its ${formatItemCount(list.items.length)}. It can't be undone.`}
-			confirmLabel="Delete list"
+			confirmLabel="Delete"
 			pending={deleteList.isPending}
 			error={deleteList.error}
 			onConfirm={() => deleteList.mutate(list.shareSlug)}

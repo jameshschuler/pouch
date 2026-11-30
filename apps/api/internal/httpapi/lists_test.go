@@ -20,6 +20,7 @@ var (
 	listID    = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
 	createdAt = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
 	editToken = "Ab3x9QkZ"
+	collabTok = "Cd4y0RlA"
 	shareSlug = "k3x9QaB2cD"
 	itemID    = uuid.MustParse("5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e")
 )
@@ -33,7 +34,8 @@ type fakeQueries struct {
 	listsUser  uuid.UUID
 	getParams  db.GetListForMemberParams
 	sharedSlug string
-	joinParams db.JoinListByEditTokenParams
+	joinParams db.JoinListByTokenParams
+	role       db.MemberRole
 	listType   db.ListType
 	items      []db.Item
 	itemsList  uuid.UUID
@@ -57,7 +59,7 @@ func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db
 	if f.err != nil {
 		return db.CreateListRow{}, f.err
 	}
-	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken}, nil
+	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken, CollaboratorToken: arg.CollaboratorToken}, nil
 }
 
 func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error) {
@@ -65,16 +67,21 @@ func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([
 	return f.lists, f.err
 }
 
-func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMemberParams) (db.List, error) {
+func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMemberParams) (db.GetListForMemberRow, error) {
 	f.getParams = arg
 	if f.err != nil {
-		return db.List{}, f.err
+		return db.GetListForMemberRow{}, f.err
+	}
+	role := f.role
+	if role == "" {
+		role = db.MemberRoleOwner
 	}
 	listType := f.listType
 	if listType == "" {
 		listType = db.ListTypeBooks
 	}
-	return db.List{ID: listID, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken}, nil
+	list := db.List{ID: listID, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken, CollaboratorToken: collabTok}
+	return db.GetListForMemberRow{List: list, Role: role}, nil
 }
 
 func (f *fakeQueries) GetSharedList(_ context.Context, slug string) (db.List, error) {
@@ -100,7 +107,7 @@ func (f *fakeQueries) CreateItem(_ context.Context, arg db.CreateItemParams) (db
 	if f.createErr != nil {
 		return db.Item{}, f.createErr
 	}
-	return db.Item{ID: itemID, ListID: arg.ListID, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
+	return db.Item{ID: itemID, ListID: arg.ListID, AddedBy: arg.AddedBy, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
 }
 
 func (f *fakeQueries) SetItemBought(_ context.Context, arg db.SetItemBoughtParams) (db.Item, error) {
@@ -120,7 +127,7 @@ func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemFo
 	return arg.ID, f.err
 }
 
-func (f *fakeQueries) JoinListByEditToken(_ context.Context, arg db.JoinListByEditTokenParams) (string, error) {
+func (f *fakeQueries) JoinListByToken(_ context.Context, arg db.JoinListByTokenParams) (string, error) {
 	f.joinParams = arg
 	if f.err != nil {
 		return "", f.err
@@ -167,6 +174,9 @@ func TestCreateList(t *testing.T) {
 	if len(queries.created.ShareSlug) != 10 {
 		t.Errorf("share slug = %q, want 10 characters", queries.created.ShareSlug)
 	}
+	if len(queries.created.CollaboratorToken) != 8 || queries.created.CollaboratorToken == queries.created.EditToken {
+		t.Errorf("collaborator token = %q, want 8 characters different from the edit token", queries.created.CollaboratorToken)
+	}
 	if len(queries.created.EditToken) != 8 {
 		t.Errorf("edit token = %q, want 8 characters", queries.created.EditToken)
 	}
@@ -175,7 +185,7 @@ func TestCreateList(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != listID || got.ShareSlug != queries.created.ShareSlug || got.EditToken != queries.created.EditToken {
+	if got.ID != listID || got.ShareSlug != queries.created.ShareSlug || got.Role != db.MemberRoleOwner || got.EditToken == nil || *got.EditToken != queries.created.EditToken {
 		t.Errorf("response = %+v", got)
 	}
 }
@@ -315,7 +325,7 @@ func TestGetList(t *testing.T) {
 	if queries.getParams != (db.GetListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `","items":[]}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","role":"owner","editToken":"` + editToken + `","collaboratorToken":"` + collabTok + `","items":[]}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}

@@ -1,20 +1,20 @@
 import { Notice } from "#/components/shared/Notice";
 import { splitBought } from "#/lib/lists";
-import type { Item, ItemView } from "#/types/api";
+import type { Item, Viewer } from "#/types/api";
 import { ItemCards } from "./ItemCards";
 
 interface ItemListProps {
 	items: Item[];
 	slug: string;
-	view: ItemView;
+	viewer: Viewer;
 }
 
-export function ItemList({ items, slug, view }: ItemListProps) {
+export function ItemList({ items, slug, viewer }: ItemListProps) {
 	if (items.length === 0) {
 		return (
 			<Notice
 				title="No items yet"
-				description={view === "owner" ? "Add your first item." : undefined}
+				description={viewer === "giver" ? undefined : "Add your first item."}
 			/>
 		);
 	}
@@ -22,12 +22,17 @@ export function ItemList({ items, slug, view }: ItemListProps) {
 	return (
 		<div className="flex flex-col gap-6">
 			{toBuy.length > 0 && (
-				<ItemCards label="Items" items={toBuy} slug={slug} view={view} />
+				<ItemCards label="Items" items={toBuy} slug={slug} viewer={viewer} />
 			)}
 			{bought.length > 0 && (
 				<section className="flex flex-col gap-3">
 					<h2 className="text-sm font-medium text-muted-foreground">Bought</h2>
-					<ItemCards label="Bought" items={bought} slug={slug} view={view} />
+					<ItemCards
+						label="Bought"
+						items={bought}
+						slug={slug}
+						viewer={viewer}
+					/>
 				</section>
 			)}
 		</div>

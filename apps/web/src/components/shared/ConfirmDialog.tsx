@@ -11,7 +11,9 @@ import {
 } from "#/components/ui/alert-dialog";
 
 interface ConfirmDialogProps {
-	trigger: React.ReactElement;
+	trigger?: React.ReactElement;
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
 	title: string;
 	description: string;
 	confirmLabel: string;
@@ -22,6 +24,8 @@ interface ConfirmDialogProps {
 
 export function ConfirmDialog({
 	trigger,
+	open,
+	onOpenChange,
 	title,
 	description,
 	confirmLabel,
@@ -30,8 +34,8 @@ export function ConfirmDialog({
 	onConfirm,
 }: ConfirmDialogProps) {
 	return (
-		<AlertDialog>
-			<AlertDialogTrigger render={trigger} />
+		<AlertDialog open={open} onOpenChange={onOpenChange}>
+			{trigger && <AlertDialogTrigger render={trigger} />}
 			<AlertDialogContent>
 				<AlertDialogHeader>
 					<AlertDialogTitle className="break-words">{title}</AlertDialogTitle>

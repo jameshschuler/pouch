@@ -39,6 +39,9 @@ sql:
           pouch_list_type: ListType
           pouch_list_type_books: ListTypeBooks
           pouch_list_type_anything: ListTypeAnything
+          pouch_member_role: MemberRole
+          pouch_member_role_owner: MemberRoleOwner
+          pouch_member_role_editor: MemberRoleEditor
           image_url: ImageURL
           url: URL
           pouch_item_source: ItemSource

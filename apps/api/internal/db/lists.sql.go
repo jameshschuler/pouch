@@ -14,33 +14,35 @@ import (
 
 const createList = `-- name: CreateList :one
 with new_list as (
-  insert into pouch.lists (title, type, share_slug, edit_token)
-  values ($1, $2, $3, $4)
-  returning id, title, description, share_slug, created_at, updated_at, edit_token, type
+  insert into pouch.lists (title, type, share_slug, edit_token, collaborator_token)
+  values ($1, $2, $3, $4, $5)
+  returning id, title, description, share_slug, created_at, updated_at, edit_token, type, collaborator_token
 ), owner as (
-  insert into pouch.list_members (list_id, user_id)
-  select id, $5 from new_list
+  insert into pouch.list_members (list_id, user_id, role)
+  select id, $6, 'owner' from new_list
 )
-select id, title, description, share_slug, created_at, updated_at, edit_token, type from new_list
+select id, title, description, share_slug, created_at, updated_at, edit_token, type, collaborator_token from new_list
 `
 
 type CreateListParams struct {
-	Title     string    `json:"title"`
-	Type      ListType  `json:"type"`
-	ShareSlug string    `json:"shareSlug"`
-	EditToken string    `json:"editToken"`
-	UserID    uuid.UUID `json:"userId"`
+	Title             string    `json:"title"`
+	Type              ListType  `json:"type"`
+	ShareSlug         string    `json:"shareSlug"`
+	EditToken         string    `json:"editToken"`
+	CollaboratorToken string    `json:"collaboratorToken"`
+	UserID            uuid.UUID `json:"userId"`
 }
 
 type CreateListRow struct {
-	ID          uuid.UUID `json:"id"`
-	Title       string    `json:"title"`
-	Description *string   `json:"description"`
-	ShareSlug   string    `json:"shareSlug"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-	EditToken   string    `json:"editToken"`
-	Type        ListType  `json:"type"`
+	ID                uuid.UUID `json:"id"`
+	Title             string    `json:"title"`
+	Description       *string   `json:"description"`
+	ShareSlug         string    `json:"shareSlug"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+	EditToken         string    `json:"editToken"`
+	Type              ListType  `json:"type"`
+	CollaboratorToken string    `json:"collaboratorToken"`
 }
 
 func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateListRow, error) {
@@ -49,6 +51,7 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateL
 		arg.Type,
 		arg.ShareSlug,
 		arg.EditToken,
+		arg.CollaboratorToken,
 		arg.UserID,
 	)
 	var i CreateListRow
@@ -61,6 +64,7 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateL
 		&i.UpdatedAt,
 		&i.EditToken,
 		&i.Type,
+		&i.CollaboratorToken,
 	)
 	return i, err
 }
@@ -85,7 +89,7 @@ func (q *Queries) DeleteListForMember(ctx context.Context, arg DeleteListForMemb
 }
 
 const getListForMember = `-- name: GetListForMember :one
-select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type from pouch.lists l
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token, m.role from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
 where l.share_slug = $1 and m.user_id = $2
 `
@@ -95,24 +99,31 @@ type GetListForMemberParams struct {
 	UserID    uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberParams) (List, error) {
+type GetListForMemberRow struct {
+	List List       `json:"list"`
+	Role MemberRole `json:"role"`
+}
+
+func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberParams) (GetListForMemberRow, error) {
 	row := q.db.QueryRow(ctx, getListForMember, arg.ShareSlug, arg.UserID)
-	var i List
+	var i GetListForMemberRow
 	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.Description,
-		&i.ShareSlug,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-		&i.EditToken,
-		&i.Type,
+		&i.List.ID,
+		&i.List.Title,
+		&i.List.Description,
+		&i.List.ShareSlug,
+		&i.List.CreatedAt,
+		&i.List.UpdatedAt,
+		&i.List.EditToken,
+		&i.List.Type,
+		&i.List.CollaboratorToken,
+		&i.Role,
 	)
 	return i, err
 }
 
 const getSharedList = `-- name: GetSharedList :one
-select id, title, description, share_slug, created_at, updated_at, edit_token, type from pouch.lists where share_slug = $1
+select id, title, description, share_slug, created_at, updated_at, edit_token, type, collaborator_token from pouch.lists where share_slug = $1
 `
 
 func (q *Queries) GetSharedList(ctx context.Context, shareSlug string) (List, error) {
@@ -127,35 +138,39 @@ func (q *Queries) GetSharedList(ctx context.Context, shareSlug string) (List, er
 		&i.UpdatedAt,
 		&i.EditToken,
 		&i.Type,
+		&i.CollaboratorToken,
 	)
 	return i, err
 }
 
-const joinListByEditToken = `-- name: JoinListByEditToken :one
+const joinListByToken = `-- name: JoinListByToken :one
 with list as (
-  select id, share_slug from pouch.lists where edit_token = $1
+  select id, share_slug from pouch.lists
+  where ($1::pouch.member_role = 'owner' and edit_token = $2)
+     or ($1::pouch.member_role = 'editor' and collaborator_token = $2)
 ), joined as (
-  insert into pouch.list_members (list_id, user_id)
-  select id, $2 from list
-  on conflict do nothing
+  insert into pouch.list_members (list_id, user_id, role)
+  select id, $3, $1::pouch.member_role from list
+  on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner'
 )
 select share_slug from list
 `
 
-type JoinListByEditTokenParams struct {
-	EditToken string    `json:"editToken"`
-	UserID    uuid.UUID `json:"userId"`
+type JoinListByTokenParams struct {
+	Role   MemberRole `json:"role"`
+	Token  string     `json:"token"`
+	UserID uuid.UUID  `json:"userId"`
 }
 
-func (q *Queries) JoinListByEditToken(ctx context.Context, arg JoinListByEditTokenParams) (string, error) {
-	row := q.db.QueryRow(ctx, joinListByEditToken, arg.EditToken, arg.UserID)
+func (q *Queries) JoinListByToken(ctx context.Context, arg JoinListByTokenParams) (string, error) {
+	row := q.db.QueryRow(ctx, joinListByToken, arg.Role, arg.Token, arg.UserID)
 	var share_slug string
 	err := row.Scan(&share_slug)
 	return share_slug, err
 }
 
 const listListsForMember = `-- name: ListListsForMember :many
-select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type,
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token,
   count(i.id) filter (where i.hidden_at is null) as item_count
 from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
@@ -188,6 +203,7 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 			&i.List.UpdatedAt,
 			&i.List.EditToken,
 			&i.List.Type,
+			&i.List.CollaboratorToken,
 			&i.ItemCount,
 		); err != nil {
 			return nil, err

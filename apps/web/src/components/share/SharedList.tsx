@@ -14,7 +14,7 @@ export function SharedList({ slug }: { slug: string }) {
 					{formatItemCount(list.items.length)}
 				</p>
 			</div>
-			<ItemList items={list.items} slug={slug} view="giver" />
+			<ItemList items={list.items} slug={slug} viewer="giver" />
 		</section>
 	);
 }
