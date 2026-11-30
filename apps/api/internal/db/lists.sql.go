@@ -14,18 +14,19 @@ import (
 
 const createList = `-- name: CreateList :one
 with new_list as (
-  insert into pouch.lists (title, share_slug, edit_token)
-  values ($1, $2, $3)
-  returning id, title, description, share_slug, created_at, updated_at, edit_token
+  insert into pouch.lists (title, type, share_slug, edit_token)
+  values ($1, $2, $3, $4)
+  returning id, title, description, share_slug, created_at, updated_at, edit_token, type
 ), owner as (
   insert into pouch.list_members (list_id, user_id)
-  select id, $4 from new_list
+  select id, $5 from new_list
 )
-select id, title, description, share_slug, created_at, updated_at, edit_token from new_list
+select id, title, description, share_slug, created_at, updated_at, edit_token, type from new_list
 `
 
 type CreateListParams struct {
 	Title     string    `json:"title"`
+	Type      ListType  `json:"type"`
 	ShareSlug string    `json:"shareSlug"`
 	EditToken string    `json:"editToken"`
 	UserID    uuid.UUID `json:"userId"`
@@ -39,11 +40,13 @@ type CreateListRow struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	EditToken   string    `json:"editToken"`
+	Type        ListType  `json:"type"`
 }
 
 func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateListRow, error) {
 	row := q.db.QueryRow(ctx, createList,
 		arg.Title,
+		arg.Type,
 		arg.ShareSlug,
 		arg.EditToken,
 		arg.UserID,
@@ -57,12 +60,13 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateL
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EditToken,
+		&i.Type,
 	)
 	return i, err
 }
 
 const getListForMember = `-- name: GetListForMember :one
-select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token from pouch.lists l
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
 where l.id = $1 and m.user_id = $2
 `
@@ -83,6 +87,7 @@ func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.EditToken,
+		&i.Type,
 	)
 	return i, err
 }
@@ -111,7 +116,7 @@ func (q *Queries) JoinListByEditToken(ctx context.Context, arg JoinListByEditTok
 }
 
 const listListsForMember = `-- name: ListListsForMember :many
-select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token,
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type,
   count(i.id) filter (where i.hidden_at is null) as item_count
 from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
@@ -143,6 +148,7 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 			&i.List.CreatedAt,
 			&i.List.UpdatedAt,
 			&i.List.EditToken,
+			&i.List.Type,
 			&i.ItemCount,
 		); err != nil {
 			return nil, err

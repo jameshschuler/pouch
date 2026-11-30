@@ -54,6 +54,66 @@ func (ns NullItemSource) Value() (driver.Value, error) {
 	return string(ns.ItemSource), nil
 }
 
+func (e ItemSource) Valid() bool {
+	switch e {
+	case ItemSourceManual,
+		ItemSourceOpenLibrary:
+		return true
+	}
+	return false
+}
+
+type ListType string
+
+const (
+	ListTypeBooks    ListType = "books"
+	ListTypeAnything ListType = "anything"
+)
+
+func (e *ListType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = ListType(s)
+	case string:
+		*e = ListType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for ListType: %T", src)
+	}
+	return nil
+}
+
+type NullListType struct {
+	ListType ListType `json:"pouchListType"`
+	Valid    bool     `json:"valid"` // Valid is true if ListType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullListType) Scan(value interface{}) error {
+	if value == nil {
+		ns.ListType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.ListType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullListType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.ListType), nil
+}
+
+func (e ListType) Valid() bool {
+	switch e {
+	case ListTypeBooks,
+		ListTypeAnything:
+		return true
+	}
+	return false
+}
+
 type Item struct {
 	ID         uuid.UUID  `json:"id"`
 	ListID     uuid.UUID  `json:"listId"`
@@ -76,6 +136,7 @@ type List struct {
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 	EditToken   string    `json:"editToken"`
+	Type        ListType  `json:"type"`
 }
 
 type ListMember struct {

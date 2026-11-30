@@ -1,6 +1,6 @@
-import { Link } from "@tanstack/react-router";
 import { Notice } from "#/components/shared/Notice";
-import { buttonVariants } from "#/components/ui/button";
+import { Button } from "#/components/ui/button";
+import { NewListDialog } from "./NewListDialog";
 
 export function ListsEmptyState() {
 	return (
@@ -8,9 +8,7 @@ export function ListsEmptyState() {
 			title="No lists yet"
 			description="Make a list of things you'd like. Share the link, and people can mark the ones they've bought."
 		>
-			<Link to="/lists/new" className={buttonVariants()}>
-				Create your first list
-			</Link>
+			<NewListDialog trigger={<Button>Create your first list</Button>} />
 		</Notice>
 	);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatItemCount } from "./lists";
+import { formatItemCount, isListType } from "./lists";
 
 describe("formatItemCount", () => {
 	it.each([
@@ -9,5 +9,17 @@ describe("formatItemCount", () => {
 		[120, "120 items"],
 	])("formats %i as %s", (count, text) => {
 		expect(formatItemCount(count)).toBe(text);
+	});
+});
+
+describe("isListType", () => {
+	it.each([
+		["books", true],
+		["anything", true],
+		["collection", false],
+		["", false],
+		[undefined, false],
+	])("treats %j as a list type: %s", (value, want) => {
+		expect(isListType(value)).toBe(want);
 	});
 });

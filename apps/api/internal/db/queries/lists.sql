@@ -1,7 +1,7 @@
 -- name: CreateList :one
 with new_list as (
-  insert into pouch.lists (title, share_slug, edit_token)
-  values (@title, @share_slug, @edit_token)
+  insert into pouch.lists (title, type, share_slug, edit_token)
+  values (@title, @type, @share_slug, @edit_token)
   returning *
 ), owner as (
   insert into pouch.list_members (list_id, user_id)
