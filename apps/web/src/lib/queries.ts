@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { List, ListSummary } from "#/types/api";
 import { api } from "./api";
+import { searchBooks, searchStaleMs } from "./openlibrary";
 
 export const listsQuery = queryOptions({
 	queryKey: ["lists"],
@@ -11,4 +12,12 @@ export const listQuery = (id: string) =>
 	queryOptions({
 		queryKey: ["lists", id],
 		queryFn: () => api<List>(`/lists/${encodeURIComponent(id)}`),
+	});
+
+export const bookSearchQuery = (query: string) =>
+	queryOptions({
+		queryKey: ["book-search", query],
+		queryFn: ({ signal }) => searchBooks(query, signal),
+		placeholderData: keepPreviousData,
+		staleTime: searchStaleMs,
 	});

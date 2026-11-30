@@ -1,3 +1,3 @@
-export function formatBookCount(count: number): string {
-	return count === 1 ? "1 book" : `${count} books`;
+export function formatItemCount(count: number): string {
+	return count === 1 ? "1 item" : `${count} items`;
 }

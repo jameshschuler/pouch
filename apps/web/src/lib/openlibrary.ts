@@ -1,0 +1,56 @@
+import type { BookSearchResult } from "#/types/books";
+import { ApiError } from "./api";
+
+const searchUrl = "https://openlibrary.org/search.json";
+const searchFields = "key,title,author_name,cover_i,first_publish_year";
+const searchLimit = 20;
+const minSearchLength = 2;
+// Search results barely change, so reopening the dialog or refocusing the tab doesn't search again.
+export const searchStaleMs = 5 * 60 * 1000;
+
+interface SearchDoc {
+	key: string;
+	title: string;
+	author_name?: string[];
+	cover_i?: number;
+	first_publish_year?: number;
+}
+
+export async function searchBooks(
+	query: string,
+	signal?: AbortSignal,
+): Promise<BookSearchResult[]> {
+	const params = new URLSearchParams({
+		q: query,
+		fields: searchFields,
+		limit: String(searchLimit),
+	});
+	const response = await fetch(`${searchUrl}?${params}`, { signal });
+	if (!response.ok) {
+		throw new ApiError(
+			response.status,
+			`Open Library search failed (${response.status})`,
+		);
+	}
+	const body: { docs: SearchDoc[] } = await response.json();
+	return body.docs.map(toSearchResult);
+}
+
+export function isSearchable(query: string): boolean {
+	return query.length >= minSearchLength;
+}
+
+export function coverUrl(coverId: number): string {
+	return `https://covers.openlibrary.org/b/id/${coverId}-M.jpg`;
+}
+
+function toSearchResult(doc: SearchDoc): BookSearchResult {
+	return {
+		workId: doc.key.replace("/works/", ""),
+		title: doc.title,
+		authors: doc.author_name ?? [],
+		coverUrl:
+			doc.cover_i && doc.cover_i > 0 ? coverUrl(doc.cover_i) : undefined,
+		firstPublishYear: doc.first_publish_year,
+	};
+}
