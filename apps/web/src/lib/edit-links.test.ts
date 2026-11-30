@@ -5,7 +5,7 @@ vi.mock("./api", () => ({
 }));
 
 const { api } = await import("./api");
-const { editLinkUrl, openEditLink, withoutProtocol } = await import(
+const { listLinkUrl, openListLink, withoutProtocol } = await import(
 	"./edit-links"
 );
 
@@ -13,11 +13,12 @@ afterEach(() => {
 	vi.mocked(api).mockClear();
 });
 
-describe("editLinkUrl", () => {
-	it("builds the edit link on the given origin", () => {
-		expect(editLinkUrl("https://pouch.app", "3f9c1a7e")).toBe(
-			"https://pouch.app/edit/3f9c1a7e",
-		);
+describe("listLinkUrl", () => {
+	it.each([
+		["edit", "https://pouch.app/edit/Ab3x9QkZ"],
+		["collaborator", "https://pouch.app/join/Ab3x9QkZ"],
+	] as const)("builds the %s link", (kind, url) => {
+		expect(listLinkUrl(kind, "https://pouch.app", "Ab3x9QkZ")).toBe(url);
 	});
 });
 
@@ -31,13 +32,16 @@ describe("withoutProtocol", () => {
 	});
 });
 
-describe("openEditLink", () => {
-	it("posts the token in the body and returns the list it opened", async () => {
-		await expect(openEditLink("Ab3x9QkZ")).resolves.toEqual({
+describe("openListLink", () => {
+	it.each([
+		["edit", "/edit-links/open"],
+		["collaborator", "/collaborator-links/open"],
+	] as const)("posts a %s token to %s", async (kind, path) => {
+		await expect(openListLink(kind, "Ab3x9QkZ")).resolves.toEqual({
 			shareSlug: "k3x9QaB2cD",
 		});
 
-		expect(api).toHaveBeenCalledWith("/edit-links/open", {
+		expect(api).toHaveBeenCalledWith(path, {
 			method: "POST",
 			body: '{"token":"Ab3x9QkZ"}',
 		});

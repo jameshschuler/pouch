@@ -1,11 +1,11 @@
 -- name: CreateList :one
 with new_list as (
-  insert into pouch.lists (title, type, share_slug, edit_token)
-  values (@title, @type, @share_slug, @edit_token)
+  insert into pouch.lists (title, type, share_slug, edit_token, collaborator_token)
+  values (@title, @type, @share_slug, @edit_token, @collaborator_token)
   returning *
 ), owner as (
-  insert into pouch.list_members (list_id, user_id)
-  select id, @user_id from new_list
+  insert into pouch.list_members (list_id, user_id, role)
+  select id, @user_id, 'owner' from new_list
 )
 select * from new_list;
 
@@ -20,17 +20,19 @@ group by l.id
 order by l.created_at desc, l.id desc;
 
 -- name: GetListForMember :one
-select l.* from pouch.lists l
+select sqlc.embed(l), m.role from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
 where l.share_slug = @share_slug and m.user_id = @user_id;
 
--- name: JoinListByEditToken :one
+-- name: JoinListByToken :one
 with list as (
-  select id, share_slug from pouch.lists where edit_token = @edit_token
+  select id, share_slug from pouch.lists
+  where (@role::pouch.member_role = 'owner' and edit_token = @token)
+     or (@role::pouch.member_role = 'editor' and collaborator_token = @token)
 ), joined as (
-  insert into pouch.list_members (list_id, user_id)
-  select id, @user_id from list
-  on conflict do nothing
+  insert into pouch.list_members (list_id, user_id, role)
+  select id, @user_id, @role::pouch.member_role from list
+  on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner'
 )
 select share_slug from list;
 

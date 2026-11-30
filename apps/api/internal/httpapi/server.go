@@ -19,9 +19,9 @@ type Authenticator interface {
 type ListStore interface {
 	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
 	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
-	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.List, error)
+	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.GetListForMemberRow, error)
 	GetSharedList(ctx context.Context, shareSlug string) (db.List, error)
-	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (string, error)
+	JoinListByToken(ctx context.Context, arg db.JoinListByTokenParams) (string, error)
 	DeleteListForMember(ctx context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error)
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
 	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
@@ -60,7 +60,8 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 			r.Delete("/lists/{slug}", handle(s.deleteList))
 			r.Post("/lists/{slug}/items", handle(s.createItem))
 			r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
-			r.Post("/edit-links/open", handle(s.openEditLink))
+			r.Post("/edit-links/open", handle(s.openLink(db.MemberRoleOwner, "edit link not found")))
+			r.Post("/collaborator-links/open", handle(s.openLink(db.MemberRoleEditor, "collaborator link not found")))
 		})
 	})
 

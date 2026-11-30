@@ -47,13 +47,16 @@ Notes:
 
 ## Sharing
 
-There are two kinds of access.
+Access comes from which link someone opens. There's no role setting on the list. The owner's Share dialog shows the view link and the collaborator link.
 
-- **Members** have a role on the list. They join through an invite link, so they don't need an account either:
-  - `owner`: full control.
-  - `editor`: can add, edit and remove items.
-  - `viewer`: read only.
-- **Givers** are anyone with the share link. They can view items and mark one as bought. They never see a sign-up screen. Their anonymous session lets the API tell givers apart (for undoing claims and rate limits).
+| Link | Role | Can |
+|---|---|---|
+| Share link `/l/<code>` | viewer (giver) | See items, mark as bought. No session needed. |
+| Collaborator link `/join/<collaborator token>` | `editor` member | Also add items, and remove the items they added. |
+| Edit link `/edit/<edit token>` | `owner` member | Everything, including removing anyone's items and deleting the list. Only owners see the edit and collaborator links. |
+
+- Opening a link adds the current anonymous session as a member with that role. Opening the edit link later upgrades an editor to owner, never the other way.
+- Givers never see a sign-up screen.
 
 Each list has its own share link. It uses a random slug (for example `pouch.app/l/k3x9Qa`), never the database ID. The slug is already short, so there's no need for a URL shortener.
 
@@ -105,8 +108,8 @@ The MVP leaves this out on purpose (see "MVP: books"). When it comes back, it re
 ## Data model
 
 - `list` (id, title, description, recipient_id, visibility, share_slug, edit_token, budget, currency, event_date, archived_at, created_at, updated_at)
-  - `edit_token` is the private edit link. Opening it adds the current session as a member.
-- `item` (id, list_id, source, external_id, title, authors, published_year, image_url, url, notes, price, quantity, hidden_at, created_at, updated_at)
+  - `edit_token` is the private edit link, and `collaborator_token` is the collaborator link. Opening either adds the current session as a member, as `owner` or `editor`.
+- `item` (id, list_id, added_by, source, external_id, title, authors, published_year, image_url, url, notes, price, quantity, hidden_at, created_at, updated_at)
   - `source` is `manual` or `openlibrary` (and `url` later). A Books list only takes `openlibrary` items, and an Anything list only takes `manual` ones.
   - `external_id` is the Open Library work, like `OL151798W`. `authors` and `published_year` are book details, kept as real columns so they're typed.
   - `url` is the link on a hand-added item. The API only accepts `http` and `https` links.
@@ -114,7 +117,8 @@ The MVP leaves this out on purpose (see "MVP: books"). When it comes back, it re
   - `hidden_at` is set when the owner removes an item that has claims.
 - `list_member` (list_id, user_id, role)
   - `user_id` can be an anonymous user.
-  - The MVP has no `role` column: every member is an owner. Roles arrive with invites in phase 3.
+  - `role` is `owner` or `editor`. Viewers aren't members; they just have the share link.
+  - Editors can remove items where `item.added_by` is them. Items from before roles have no `added_by`, so only owners can remove them.
 - `list_invite` (token, list_id, role, created_by, created_at, revoked_at)
   - Invite links for members. Opening one adds the current session as a member with that role.
   - Phase 3 can move the edit link here as an `owner` invite, so it can be replaced from the "manage links" screen.
@@ -213,6 +217,8 @@ Small PRs, each one working end to end and under a few hundred lines.
   - The list already rejects the same work twice, so scanning a book that's on the list says "already on this list" instead of adding it again.
   - The browser's built-in barcode reader (`BarcodeDetector`) isn't in Safari on iPhone, so this needs a small scanning library as a fallback.
   - Typing the ISBN by hand is the fallback when the camera can't read it.
+
+- **Read product details from pasted links with a job queue.** Fetching a shop page during the request was dropped, because Shopify and big stores answer server fetches with 429 or block them. A background job could fetch the page later, retry with backoff, and fill in the item's picture, price and description when it succeeds. The name from the link shows right away. Fetching needs the same safety rules as before: block private addresses, and limit redirects, size and time.
 
 - **Cache Open Library searches.** Open Library often takes 2 to 5 seconds to answer a search, and sometimes much longer. Searching through the Go API with a shared cache would make repeat searches instant for everyone. The browser already keeps results for 5 minutes, but only for that one user.
   - This changes the decision that the web app calls Open Library directly.

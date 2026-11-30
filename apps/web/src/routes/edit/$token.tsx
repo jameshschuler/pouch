@@ -1,29 +1,15 @@
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { EditLinkError } from "#/components/edit-links/EditLinkError";
+import { createFileRoute } from "@tanstack/react-router";
 import { EditLinkNotFound } from "#/components/edit-links/EditLinkNotFound";
-import { EditLinkPending } from "#/components/edit-links/EditLinkPending";
-import { openEditLink } from "#/lib/edit-links";
-import { ApiError } from "#/lib/http-errors";
-import { listsQuery } from "#/lib/queries";
+import { ListLinkError } from "#/components/edit-links/ListLinkError";
+import { ListLinkPending } from "#/components/edit-links/ListLinkPending";
+import { openListLinkAndRedirect } from "#/lib/edit-links";
 
 export const Route = createFileRoute("/edit/$token")({
 	ssr: false,
 	preload: false,
-	loader: async ({ params, context }) => {
-		const opened = await openEditLink(params.token).catch((error: unknown) => {
-			if (error instanceof ApiError && error.status === 404) {
-				throw notFound();
-			}
-			throw error;
-		});
-		context.queryClient.invalidateQueries({ queryKey: listsQuery.queryKey });
-		throw redirect({
-			to: "/lists/$slug",
-			params: { slug: opened.shareSlug },
-			replace: true,
-		});
-	},
-	pendingComponent: EditLinkPending,
+	loader: ({ params, context }) =>
+		openListLinkAndRedirect("edit", params.token, context.queryClient),
+	pendingComponent: ListLinkPending,
 	notFoundComponent: EditLinkNotFound,
-	errorComponent: EditLinkError,
+	errorComponent: ListLinkError,
 });

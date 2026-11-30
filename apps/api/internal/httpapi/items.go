@@ -49,10 +49,11 @@ type itemResponse struct {
 	URL           *string       `json:"url"`
 	Notes         *string       `json:"notes"`
 	BoughtAt      *time.Time    `json:"boughtAt"`
+	AddedByYou    bool          `json:"addedByYou"`
 	CreatedAt     time.Time     `json:"createdAt"`
 }
 
-func newItemResponse(item db.Item) itemResponse {
+func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 	return itemResponse{
 		ID:            item.ID,
 		Source:        item.Source,
@@ -64,12 +65,13 @@ func newItemResponse(item db.Item) itemResponse {
 		URL:           item.URL,
 		Notes:         item.Notes,
 		BoughtAt:      item.BoughtAt,
+		AddedByYou:    viewer != uuid.Nil && item.AddedBy != nil && *item.AddedBy == viewer,
 		CreatedAt:     item.CreatedAt,
 	}
 }
 
 func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
-	list, err := s.listForMember(r)
+	member, err := s.listForMember(r)
 	if err != nil {
 		return err
 	}
@@ -77,10 +79,12 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
 	}
-	params, err := newItemParams(list, body)
+	params, err := newItemParams(member.List, body)
 	if err != nil {
 		return err
 	}
+	userID := auth.FromContext(r.Context()).ID
+	params.AddedBy = &userID
 
 	item, err := s.lists.CreateItem(r.Context(), params)
 	if isUniqueViolation(err, "items_list_external_key") {
@@ -89,7 +93,7 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("create item: %w", err)
 	}
-	httpjson.Write(w, http.StatusCreated, newItemResponse(item))
+	httpjson.Write(w, http.StatusCreated, newItemResponse(item, userID))
 	return nil
 }
 

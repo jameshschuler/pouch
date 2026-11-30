@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { cn } from "cn";
 import { ChevronLeftIcon } from "lucide-react";
-import { EditLinkDialog } from "#/components/edit-links/EditLinkDialog";
 import { AddItemDialog } from "#/components/items/AddItemDialog";
 import { ItemList } from "#/components/items/ItemList";
 import { buttonVariants } from "#/components/ui/button";
-import { DeleteListButton } from "./DeleteListButton";
+import { ListActionsMenu } from "./ListActionsMenu";
 import { ListGate } from "./ListGate";
-import { ShareButton } from "./ShareButton";
+import { ShareDialog } from "./ShareDialog";
 
 export function ListDetail({ slug }: { slug: string }) {
 	return (
@@ -30,12 +29,17 @@ export function ListDetail({ slug }: { slug: string }) {
 						</h1>
 						<div className="flex flex-wrap items-center gap-2">
 							<AddItemDialog list={list} />
-							<ShareButton slug={list.shareSlug} />
-							<EditLinkDialog editToken={list.editToken} />
-							<DeleteListButton list={list} />
+							<ShareDialog list={list} />
+							{list.editToken && (
+								<ListActionsMenu list={list} editToken={list.editToken} />
+							)}
 						</div>
 					</div>
-					<ItemList items={list.items} slug={list.shareSlug} view="owner" />
+					<ItemList
+						items={list.items}
+						slug={list.shareSlug}
+						viewer={list.role}
+					/>
 				</section>
 			)}
 		</ListGate>

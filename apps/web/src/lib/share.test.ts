@@ -13,6 +13,7 @@ const item: Item = {
 	url: null,
 	notes: null,
 	boughtAt: null,
+	addedByYou: false,
 	createdAt: "2026-11-28T09:30:00Z",
 };
 

@@ -114,6 +114,57 @@ func (e ListType) Valid() bool {
 	return false
 }
 
+type MemberRole string
+
+const (
+	MemberRoleOwner  MemberRole = "owner"
+	MemberRoleEditor MemberRole = "editor"
+)
+
+func (e *MemberRole) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MemberRole(s)
+	case string:
+		*e = MemberRole(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MemberRole: %T", src)
+	}
+	return nil
+}
+
+type NullMemberRole struct {
+	MemberRole MemberRole `json:"pouchMemberRole"`
+	Valid      bool       `json:"valid"` // Valid is true if MemberRole is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullMemberRole) Scan(value interface{}) error {
+	if value == nil {
+		ns.MemberRole, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MemberRole.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMemberRole) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MemberRole), nil
+}
+
+func (e MemberRole) Valid() bool {
+	switch e {
+	case MemberRoleOwner,
+		MemberRoleEditor:
+		return true
+	}
+	return false
+}
+
 type Item struct {
 	ID            uuid.UUID  `json:"id"`
 	ListID        uuid.UUID  `json:"listId"`
@@ -129,21 +180,24 @@ type Item struct {
 	PublishedYear *int32     `json:"publishedYear"`
 	URL           *string    `json:"url"`
 	BoughtAt      *time.Time `json:"boughtAt"`
+	AddedBy       *uuid.UUID `json:"addedBy"`
 }
 
 type List struct {
-	ID          uuid.UUID `json:"id"`
-	Title       string    `json:"title"`
-	Description *string   `json:"description"`
-	ShareSlug   string    `json:"shareSlug"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
-	EditToken   string    `json:"editToken"`
-	Type        ListType  `json:"type"`
+	ID                uuid.UUID `json:"id"`
+	Title             string    `json:"title"`
+	Description       *string   `json:"description"`
+	ShareSlug         string    `json:"shareSlug"`
+	CreatedAt         time.Time `json:"createdAt"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+	EditToken         string    `json:"editToken"`
+	Type              ListType  `json:"type"`
+	CollaboratorToken string    `json:"collaboratorToken"`
 }
 
 type ListMember struct {
-	ListID    uuid.UUID `json:"listId"`
-	UserID    uuid.UUID `json:"userId"`
-	CreatedAt time.Time `json:"createdAt"`
+	ListID    uuid.UUID  `json:"listId"`
+	UserID    uuid.UUID  `json:"userId"`
+	CreatedAt time.Time  `json:"createdAt"`
+	Role      MemberRole `json:"role"`
 }

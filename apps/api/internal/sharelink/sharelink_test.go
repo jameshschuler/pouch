@@ -12,7 +12,7 @@ func TestNewCodes(t *testing.T) {
 		length int
 	}{
 		{"slug", NewSlug, slugLength},
-		{"edit token", NewEditToken, editTokenLength},
+		{"token", NewToken, tokenLength},
 	}
 
 	for _, tt := range tests {

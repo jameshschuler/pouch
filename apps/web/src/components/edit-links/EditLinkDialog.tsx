@@ -1,24 +1,26 @@
-import { LinkIcon } from "lucide-react";
-import { Button } from "#/components/ui/button";
+import { LinkField } from "#/components/shared/LinkField";
 import {
 	Dialog,
 	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DialogTrigger,
 } from "#/components/ui/dialog";
-import { editLinkUrl } from "#/lib/edit-links";
-import { EditLinkField } from "./EditLinkField";
+import { listLinkUrl } from "#/lib/edit-links";
 
-export function EditLinkDialog({ editToken }: { editToken: string }) {
+interface EditLinkDialogProps {
+	editToken: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}
+
+export function EditLinkDialog({
+	editToken,
+	open,
+	onOpenChange,
+}: EditLinkDialogProps) {
 	return (
-		<Dialog>
-			<DialogTrigger
-				render={<Button variant="outline" size="icon" aria-label="Edit link" />}
-			>
-				<LinkIcon />
-			</DialogTrigger>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader className="pr-8">
 					<DialogTitle className="leading-normal">Your edit link</DialogTitle>
@@ -26,7 +28,10 @@ export function EditLinkDialog({ editToken }: { editToken: string }) {
 						Use this link to edit the list on another device.
 					</DialogDescription>
 				</DialogHeader>
-				<EditLinkField url={editLinkUrl(window.location.origin, editToken)} />
+				<LinkField
+					label="Your edit link"
+					url={listLinkUrl("edit", window.location.origin, editToken)}
+				/>
 			</DialogContent>
 		</Dialog>
 	);

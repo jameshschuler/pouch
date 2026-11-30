@@ -9,11 +9,15 @@ interface ListFields {
 }
 
 export interface List extends ListFields {
-	editToken: string;
+	role: MemberRole;
+	editToken: string | null;
+	collaboratorToken: string | null;
 	items: Item[];
 }
 
-export type ItemView = "owner" | "giver";
+export type MemberRole = "owner" | "editor";
+
+export type Viewer = MemberRole | "giver";
 
 export interface SharedList {
 	title: string;
@@ -32,6 +36,7 @@ export interface Item {
 	url: string | null;
 	notes: string | null;
 	boughtAt: string | null;
+	addedByYou: boolean;
 	createdAt: string;
 }
 

@@ -2,18 +2,18 @@ import { cn } from "cn";
 import { BookCover } from "#/components/books/BookCover";
 import { BookDetails } from "#/components/books/BookDetails";
 import { buttonVariants } from "#/components/ui/button";
-import { linkHost } from "#/lib/lists";
-import type { Item, ItemView } from "#/types/api";
+import { canRemoveItem, linkHost } from "#/lib/lists";
+import type { Item, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
 import { RemoveItemButton } from "./RemoveItemButton";
 
 interface ItemCardProps {
 	item: Item;
 	slug: string;
-	view: ItemView;
+	viewer: Viewer;
 }
 
-export function ItemCard({ item, slug, view }: ItemCardProps) {
+export function ItemCard({ item, slug, viewer }: ItemCardProps) {
 	const bought = item.boughtAt !== null;
 
 	return (
@@ -51,10 +51,12 @@ export function ItemCard({ item, slug, view }: ItemCardProps) {
 					</p>
 				)}
 			</div>
-			{view === "owner" ? (
-				<RemoveItemButton item={item} slug={slug} />
-			) : (
+			{viewer === "giver" ? (
 				<BoughtButton item={item} slug={slug} />
+			) : (
+				canRemoveItem(viewer, item) && (
+					<RemoveItemButton item={item} slug={slug} />
+				)
 			)}
 		</li>
 	);

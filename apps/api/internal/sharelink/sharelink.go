@@ -3,9 +3,9 @@ package sharelink
 import "crypto/rand"
 
 const (
-	slugLength      = 10
-	editTokenLength = 8
-	alphabet        = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+	slugLength  = 10
+	tokenLength = 8
+	alphabet    = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 	// Bytes at or above this are skipped so every letter is equally likely: 248 is the largest multiple of 62 below 256.
 	unbiasedLimit = 256 - 256%len(alphabet)
 )
@@ -14,8 +14,8 @@ func NewSlug() string {
 	return randomString(slugLength)
 }
 
-func NewEditToken() string {
-	return randomString(editTokenLength)
+func NewToken() string {
+	return randomString(tokenLength)
 }
 
 func randomString(length int) string {

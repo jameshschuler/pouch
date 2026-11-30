@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "#/types/api";
 import {
+	canRemoveItem,
 	formatItemCount,
 	isListType,
 	isWebLink,
@@ -99,6 +100,7 @@ describe("splitBought", () => {
 		url: null,
 		notes: null,
 		boughtAt,
+		addedByYou: false,
 		createdAt: "2026-11-28T09:30:00Z",
 	});
 
@@ -116,5 +118,31 @@ describe("splitBought", () => {
 
 	it("handles an empty list", () => {
 		expect(splitBought([])).toEqual({ toBuy: [], bought: [] });
+	});
+});
+
+describe("canRemoveItem", () => {
+	const item = (addedByYou: boolean): Item => ({
+		id: "item-1",
+		source: "manual",
+		workId: null,
+		title: "Wooden stacking rings",
+		authors: [],
+		publishedYear: null,
+		imageUrl: null,
+		url: null,
+		notes: null,
+		boughtAt: null,
+		addedByYou,
+		createdAt: "2026-11-28T09:30:00Z",
+	});
+
+	it.each([
+		["owner", false, true],
+		["owner", true, true],
+		["editor", true, true],
+		["editor", false, false],
+	] as const)("lets an %s remove an item they added: %s → %s", (role, addedByYou, want) => {
+		expect(canRemoveItem(role, item(addedByYou))).toBe(want);
 	});
 });
