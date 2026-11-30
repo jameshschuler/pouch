@@ -48,6 +48,7 @@ type itemResponse struct {
 	ImageURL      *string       `json:"imageUrl"`
 	URL           *string       `json:"url"`
 	Notes         *string       `json:"notes"`
+	BoughtAt      *time.Time    `json:"boughtAt"`
 	CreatedAt     time.Time     `json:"createdAt"`
 }
 
@@ -62,6 +63,7 @@ func newItemResponse(item db.Item) itemResponse {
 		ImageURL:      item.ImageURL,
 		URL:           item.URL,
 		Notes:         item.Notes,
+		BoughtAt:      item.BoughtAt,
 		CreatedAt:     item.CreatedAt,
 	}
 }

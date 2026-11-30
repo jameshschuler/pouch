@@ -26,6 +26,7 @@ type ListStore interface {
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
 	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
+	SetItemBought(ctx context.Context, arg db.SetItemBoughtParams) (db.Item, error)
 }
 
 type Server struct {
@@ -38,7 +39,7 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
 		AllowedOrigins: allowedOrigins,
-		AllowedMethods: []string{"GET", "POST", "PATCH", "DELETE", "OPTIONS"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{"Authorization", "Content-Type"},
 		MaxAge:         300,
 	}))
@@ -47,6 +48,8 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 
 	router.Route("/api/v1", func(r chi.Router) {
 		r.Get("/shared-lists/{slug}", handle(s.getSharedList))
+		r.Put("/shared-lists/{slug}/items/{itemID}/bought", handle(s.setBought))
+		r.Delete("/shared-lists/{slug}/items/{itemID}/bought", handle(s.setBought))
 
 		r.Group(func(r chi.Router) {
 			r.Use(authenticator.Middleware)

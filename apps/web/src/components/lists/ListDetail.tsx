@@ -35,7 +35,7 @@ export function ListDetail({ slug }: { slug: string }) {
 							<DeleteListButton list={list} />
 						</div>
 					</div>
-					<ItemList items={list.items} editableSlug={list.shareSlug} />
+					<ItemList items={list.items} slug={list.shareSlug} view="owner" />
 				</section>
 			)}
 		</ListGate>

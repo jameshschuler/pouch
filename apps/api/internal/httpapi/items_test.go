@@ -33,7 +33,7 @@ func TestGetListIncludesItems(t *testing.T) {
 	if queries.itemsList != listID {
 		t.Errorf("items list = %s, want %s", queries.itemsList, listID)
 	}
-	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"createdAt":"2026-11-28T09:30:00Z"}]`
+	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"boughtAt":null,"createdAt":"2026-11-28T09:30:00Z"}]`
 	if !strings.Contains(body, want) {
 		t.Errorf("body = %s, want it to contain %s", body, want)
 	}

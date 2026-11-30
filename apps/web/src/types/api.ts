@@ -13,6 +13,8 @@ export interface List extends ListFields {
 	items: Item[];
 }
 
+export type ItemView = "owner" | "giver";
+
 export interface SharedList {
 	title: string;
 	type: ListType;
@@ -29,6 +31,7 @@ export interface Item {
 	imageUrl: string | null;
 	url: string | null;
 	notes: string | null;
+	boughtAt: string | null;
 	createdAt: string;
 }
 
