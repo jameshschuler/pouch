@@ -1,17 +1,35 @@
 -- name: CreateList :one
-insert into pouch.lists (owner_id, title, share_slug)
-values ($1, $2, $3)
-returning *;
+with new_list as (
+  insert into pouch.lists (title, share_slug, edit_token)
+  values (@title, @share_slug, @edit_token)
+  returning *
+), owner as (
+  insert into pouch.list_members (list_id, user_id)
+  select id, @user_id from new_list
+)
+select * from new_list;
 
--- name: ListListsForOwner :many
+-- name: ListListsForMember :many
 select sqlc.embed(l),
   count(i.id) filter (where i.hidden_at is null) as item_count
 from pouch.lists l
+join pouch.list_members m on m.list_id = l.id
 left join pouch.items i on i.list_id = l.id
-where l.owner_id = $1
+where m.user_id = $1
 group by l.id
 order by l.created_at desc, l.id desc;
 
--- name: GetListForOwner :one
-select * from pouch.lists
-where id = $1 and owner_id = $2;
+-- name: GetListForMember :one
+select l.* from pouch.lists l
+join pouch.list_members m on m.list_id = l.id
+where l.id = @id and m.user_id = @user_id;
+
+-- name: JoinListByEditToken :one
+with list as (
+  select id from pouch.lists where edit_token = @edit_token
+), joined as (
+  insert into pouch.list_members (list_id, user_id)
+  select id, @user_id from list
+  on conflict do nothing
+)
+select id from list;

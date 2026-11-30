@@ -70,10 +70,16 @@ type Item struct {
 
 type List struct {
 	ID          uuid.UUID `json:"id"`
-	OwnerID     uuid.UUID `json:"ownerId"`
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
 	ShareSlug   string    `json:"shareSlug"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
+	EditToken   string    `json:"editToken"`
+}
+
+type ListMember struct {
+	ListID    uuid.UUID `json:"listId"`
+	UserID    uuid.UUID `json:"userId"`
+	CreatedAt time.Time `json:"createdAt"`
 }

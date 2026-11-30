@@ -7,94 +7,142 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
 const createList = `-- name: CreateList :one
-insert into pouch.lists (owner_id, title, share_slug)
-values ($1, $2, $3)
-returning id, owner_id, title, description, share_slug, created_at, updated_at
+with new_list as (
+  insert into pouch.lists (title, share_slug, edit_token)
+  values ($1, $2, $3)
+  returning id, title, description, share_slug, created_at, updated_at, edit_token
+), owner as (
+  insert into pouch.list_members (list_id, user_id)
+  select id, $4 from new_list
+)
+select id, title, description, share_slug, created_at, updated_at, edit_token from new_list
 `
 
 type CreateListParams struct {
-	OwnerID   uuid.UUID `json:"ownerId"`
 	Title     string    `json:"title"`
 	ShareSlug string    `json:"shareSlug"`
+	EditToken string    `json:"editToken"`
+	UserID    uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (List, error) {
-	row := q.db.QueryRow(ctx, createList, arg.OwnerID, arg.Title, arg.ShareSlug)
-	var i List
+type CreateListRow struct {
+	ID          uuid.UUID `json:"id"`
+	Title       string    `json:"title"`
+	Description *string   `json:"description"`
+	ShareSlug   string    `json:"shareSlug"`
+	CreatedAt   time.Time `json:"createdAt"`
+	UpdatedAt   time.Time `json:"updatedAt"`
+	EditToken   string    `json:"editToken"`
+}
+
+func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateListRow, error) {
+	row := q.db.QueryRow(ctx, createList,
+		arg.Title,
+		arg.ShareSlug,
+		arg.EditToken,
+		arg.UserID,
+	)
+	var i CreateListRow
 	err := row.Scan(
 		&i.ID,
-		&i.OwnerID,
 		&i.Title,
 		&i.Description,
 		&i.ShareSlug,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EditToken,
 	)
 	return i, err
 }
 
-const getListForOwner = `-- name: GetListForOwner :one
-select id, owner_id, title, description, share_slug, created_at, updated_at from pouch.lists
-where id = $1 and owner_id = $2
+const getListForMember = `-- name: GetListForMember :one
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token from pouch.lists l
+join pouch.list_members m on m.list_id = l.id
+where l.id = $1 and m.user_id = $2
 `
 
-type GetListForOwnerParams struct {
-	ID      uuid.UUID `json:"id"`
-	OwnerID uuid.UUID `json:"ownerId"`
+type GetListForMemberParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) GetListForOwner(ctx context.Context, arg GetListForOwnerParams) (List, error) {
-	row := q.db.QueryRow(ctx, getListForOwner, arg.ID, arg.OwnerID)
+func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberParams) (List, error) {
+	row := q.db.QueryRow(ctx, getListForMember, arg.ID, arg.UserID)
 	var i List
 	err := row.Scan(
 		&i.ID,
-		&i.OwnerID,
 		&i.Title,
 		&i.Description,
 		&i.ShareSlug,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.EditToken,
 	)
 	return i, err
 }
 
-const listListsForOwner = `-- name: ListListsForOwner :many
-select l.id, l.owner_id, l.title, l.description, l.share_slug, l.created_at, l.updated_at,
+const joinListByEditToken = `-- name: JoinListByEditToken :one
+with list as (
+  select id from pouch.lists where edit_token = $1
+), joined as (
+  insert into pouch.list_members (list_id, user_id)
+  select id, $2 from list
+  on conflict do nothing
+)
+select id from list
+`
+
+type JoinListByEditTokenParams struct {
+	EditToken string    `json:"editToken"`
+	UserID    uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) JoinListByEditToken(ctx context.Context, arg JoinListByEditTokenParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, joinListByEditToken, arg.EditToken, arg.UserID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listListsForMember = `-- name: ListListsForMember :many
+select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token,
   count(i.id) filter (where i.hidden_at is null) as item_count
 from pouch.lists l
+join pouch.list_members m on m.list_id = l.id
 left join pouch.items i on i.list_id = l.id
-where l.owner_id = $1
+where m.user_id = $1
 group by l.id
 order by l.created_at desc, l.id desc
 `
 
-type ListListsForOwnerRow struct {
+type ListListsForMemberRow struct {
 	List      List  `json:"list"`
 	ItemCount int64 `json:"itemCount"`
 }
 
-func (q *Queries) ListListsForOwner(ctx context.Context, ownerID uuid.UUID) ([]ListListsForOwnerRow, error) {
-	rows, err := q.db.Query(ctx, listListsForOwner, ownerID)
+func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]ListListsForMemberRow, error) {
+	rows, err := q.db.Query(ctx, listListsForMember, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListListsForOwnerRow{}
+	items := []ListListsForMemberRow{}
 	for rows.Next() {
-		var i ListListsForOwnerRow
+		var i ListListsForMemberRow
 		if err := rows.Scan(
 			&i.List.ID,
-			&i.List.OwnerID,
 			&i.List.Title,
 			&i.List.Description,
 			&i.List.ShareSlug,
 			&i.List.CreatedAt,
 			&i.List.UpdatedAt,
+			&i.List.EditToken,
 			&i.ItemCount,
 		); err != nil {
 			return nil, err

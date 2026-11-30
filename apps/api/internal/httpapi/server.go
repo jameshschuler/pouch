@@ -17,9 +17,10 @@ type Authenticator interface {
 }
 
 type ListStore interface {
-	CreateList(ctx context.Context, arg db.CreateListParams) (db.List, error)
-	ListListsForOwner(ctx context.Context, ownerID uuid.UUID) ([]db.ListListsForOwnerRow, error)
-	GetListForOwner(ctx context.Context, arg db.GetListForOwnerParams) (db.List, error)
+	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
+	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
+	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.List, error)
+	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error)
 }
 
 type Server struct {
@@ -45,6 +46,7 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 		r.Get("/lists", handle(s.listLists))
 		r.Post("/lists", handle(s.createList))
 		r.Get("/lists/{id}", handle(s.getList))
+		r.Post("/edit-links/open", handle(s.openEditLink))
 	})
 
 	return router

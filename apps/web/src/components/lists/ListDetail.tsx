@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { SaveEditLink } from "#/components/edit-links/SaveEditLink";
 import { ErrorState } from "#/components/shared/ErrorState";
 import { NotFound } from "#/components/shared/NotFound";
 import { Notice } from "#/components/shared/Notice";
@@ -21,6 +22,7 @@ export function ListDetail({ listId }: { listId: string }) {
 		return (
 			<section className="flex flex-col gap-4">
 				<h1 className="min-w-0 truncate text-lg font-semibold">{list.title}</h1>
+				<SaveEditLink listId={list.id} editToken={list.editToken} />
 				<Notice
 					title="No books yet"
 					description="Adding books from Open Library is coming next."
