@@ -9,10 +9,10 @@ export const listsQuery = queryOptions({
 	queryFn: () => api<ListSummary[]>("/lists"),
 });
 
-export const listQuery = (id: string) =>
+export const listQuery = (slug: string) =>
 	queryOptions({
-		queryKey: ["lists", id],
-		queryFn: () => api<List>(`/lists/${encodeURIComponent(id)}`),
+		queryKey: ["lists", slug],
+		queryFn: () => api<List>(`/lists/${encodeURIComponent(slug)}`),
 	});
 
 export const bookSearchQuery = (query: string) =>

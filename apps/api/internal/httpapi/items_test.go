@@ -1,0 +1,258 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jameshschuler/pouch/apps/api/internal/db"
+)
+
+func itemsURL(base string) string {
+	return base + "/api/v1/lists/" + shareSlug + "/items"
+}
+
+func TestGetListIncludesItems(t *testing.T) {
+	workID := "OL151798W"
+	cover := "https://covers.openlibrary.org/b/id/35556-M.jpg"
+	year := int32(1947)
+	queries := &fakeQueries{items: []db.Item{{
+		ID: itemID, Source: db.ItemSourceOpenLibrary, ExternalID: &workID, Title: "Goodnight Moon",
+		Authors: []string{"Margaret Wise Brown"}, PublishedYear: &year, ImageURL: &cover, CreatedAt: createdAt,
+	}}}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+shareSlug, "")
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d", status, http.StatusOK)
+	}
+	if queries.itemsList != listID {
+		t.Errorf("items list = %s, want %s", queries.itemsList, listID)
+	}
+	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"createdAt":"2026-11-28T09:30:00Z"}]`
+	if !strings.Contains(body, want) {
+		t.Errorf("body = %s, want it to contain %s", body, want)
+	}
+}
+
+func TestCreateBook(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":" Goodnight Moon ","workId":"OL151798W","authors":["Margaret Wise Brown"," "],"publishedYear":1947,"coverId":35556,"notes":"Board book please"}`)
+
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
+	}
+	got := queries.newItem
+	if got.ListID != listID || got.Source != db.ItemSourceOpenLibrary || got.Title != "Goodnight Moon" {
+		t.Errorf("params = %+v", got)
+	}
+	if *got.ExternalID != "OL151798W" || *got.PublishedYear != 1947 || *got.Notes != "Board book please" {
+		t.Errorf("params = %+v", got)
+	}
+	if len(got.Authors) != 1 || got.Authors[0] != "Margaret Wise Brown" {
+		t.Errorf("authors = %q, want blanks dropped", got.Authors)
+	}
+	if *got.ImageURL != "https://covers.openlibrary.org/b/id/35556-M.jpg" {
+		t.Errorf("image = %s", *got.ImageURL)
+	}
+}
+
+func TestCreateManualItem(t *testing.T) {
+	queries := &fakeQueries{listType: db.ListTypeAnything}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Wooden stacking rings","url":" https://example.com/rings ","notes":""}`)
+
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
+	}
+	got := queries.newItem
+	if got.Source != db.ItemSourceManual || got.ExternalID != nil || got.ImageURL != nil || got.Notes != nil {
+		t.Errorf("params = %+v", got)
+	}
+	if got.URL == nil || *got.URL != "https://example.com/rings" {
+		t.Errorf("url = %v, want it trimmed", got.URL)
+	}
+}
+
+func TestCreateBookTrimsOpenLibraryDetails(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+	longName := strings.Repeat("a", 300)
+	body := `{"title":"` + strings.Repeat("t", 600) + `","workId":"OL1W","authors":["` + longName + `",` + strings.Repeat(`"B",`, 25) + `"C"]}`
+
+	status, res := do(t, http.MethodPost, itemsURL(srv.URL), body)
+
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, res)
+	}
+	got := queries.newItem
+	if n := len([]rune(got.Title)); n != maxItemTitleLength {
+		t.Errorf("title has %d runes, want %d", n, maxItemTitleLength)
+	}
+	if len(got.Authors) != maxAuthors {
+		t.Errorf("kept %d authors, want %d", len(got.Authors), maxAuthors)
+	}
+	if n := len([]rune(got.Authors[0])); n != maxAuthorLength {
+		t.Errorf("first author has %d runes, want %d", n, maxAuthorLength)
+	}
+}
+
+func TestCreateManualItemCleansLink(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		want string
+	}{
+		{"uppercase scheme", "HTTPS://Example.com/Rings", "https://Example.com/Rings"},
+		{"port", "http://localhost:8080/toys", "http://localhost:8080/toys"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{listType: db.ListTypeAnything}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Rings","url":"`+tt.url+`"}`)
+
+			if status != http.StatusCreated {
+				t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
+			}
+			if *queries.newItem.URL != tt.want {
+				t.Errorf("url = %s, want %s", *queries.newItem.URL, tt.want)
+			}
+		})
+	}
+}
+
+func TestCreateItemRejectsBadInput(t *testing.T) {
+	tests := []struct {
+		name     string
+		listType db.ListType
+		body     string
+		wantErr  string
+	}{
+		{"missing title", db.ListTypeBooks, `{"workId":"OL1W"}`, "title is required"},
+		{"title too long", db.ListTypeAnything, `{"title":"` + strings.Repeat("a", 501) + `"}`, "title must be 500 characters or fewer"},
+		{"year too big", db.ListTypeBooks, `{"title":"Anthology","workId":"OL1W","publishedYear":20240}`, "publishedYear must have at most 4 digits"},
+		{"manual with port out of range", db.ListTypeAnything, `{"title":"Rings","url":"http://example.com:99999/rings"}`, "link must be a web address starting with http:// or https://"},
+		{"notes too long", db.ListTypeAnything, `{"title":"Rings","notes":"` + strings.Repeat("a", 1001) + `"}`, "notes must be 1000 characters or fewer"},
+		{"book without work", db.ListTypeBooks, `{"title":"Goodnight Moon"}`, "workId must be an Open Library work like OL151798W"},
+		{"book with edition id", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL7353617M"}`, "workId must be an Open Library work like OL151798W"},
+		{"book with link", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","url":"https://example.com"}`, "books come from Open Library and can't have a link"},
+		{"book with bad cover", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","coverId":-1}`, "coverId must be positive"},
+		{"manual with book details", db.ListTypeAnything, `{"title":"Rings","workId":"OL1W"}`, "only book lists take Open Library details"},
+		{"manual with non-web link", db.ListTypeAnything, `{"title":"Rings","url":"javascript:alert(1)"}`, "link must be a web address starting with http:// or https://"},
+		{"manual with link missing host", db.ListTypeAnything, `{"title":"Rings","url":"https://"}`, "link must be a web address starting with http:// or https://"},
+		{"manual with huge link", db.ListTypeAnything, `{"title":"Rings","url":"https://example.com/` + strings.Repeat("a", 2000) + `"}`, "link must be a web address starting with http:// or https://"},
+		{"unknown field", db.ListTypeAnything, `{"title":"Rings","price":10}`, "invalid request body"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{listType: tt.listType}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, http.MethodPost, itemsURL(srv.URL), tt.body)
+
+			if status != http.StatusBadRequest || body != `{"error":"`+tt.wantErr+`"}` {
+				t.Errorf("got %d %s, want 400 %s", status, body, tt.wantErr)
+			}
+			if queries.newItem != nil {
+				t.Error("CreateItem was called for invalid input")
+			}
+		})
+	}
+}
+
+func TestCreateItemErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		queries    *fakeQueries
+		wantStatus int
+		wantBody   string
+	}{
+		{"book already on the list", &fakeQueries{createErr: &pgconn.PgError{Code: uniqueViolation, ConstraintName: "items_list_external_key"}}, http.StatusConflict, `{"error":"this book is already on the list"}`},
+		{"someone else's list", &fakeQueries{err: pgx.ErrNoRows}, http.StatusNotFound, `{"error":"list not found"}`},
+		{"database error", &fakeQueries{createErr: errors.New("connection refused")}, http.StatusInternalServerError, `{"error":"internal server error"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestServerWith(t, tt.queries)
+
+			status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Goodnight Moon","workId":"OL151798W"}`)
+
+			if status != tt.wantStatus || body != tt.wantBody {
+				t.Errorf("got %d %s, want %d %s", status, body, tt.wantStatus, tt.wantBody)
+			}
+		})
+	}
+}
+
+func TestDeleteItem(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, _ := do(t, http.MethodDelete, itemsURL(srv.URL)+"/"+itemID.String(), "")
+
+	if status != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", status, http.StatusNoContent)
+	}
+	if queries.deleteItem != (db.DeleteItemForMemberParams{ID: itemID, ShareSlug: shareSlug, UserID: testUser.ID}) {
+		t.Errorf("params = %+v, want the item, its list and the signed-in user", queries.deleteItem)
+	}
+}
+
+func TestDeleteItemNotFound(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		err  error
+	}{
+		{"missing or someone else's", "/" + itemID.String(), pgx.ErrNoRows},
+		{"not a uuid", "/rings", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestServerWith(t, &fakeQueries{err: tt.err})
+
+			status, body := do(t, http.MethodDelete, itemsURL(srv.URL)+tt.path, "")
+
+			if status != http.StatusNotFound || body != `{"error":"item not found"}` {
+				t.Errorf("got %d %s, want 404 item not found", status, body)
+			}
+		})
+	}
+}
+
+func TestDeleteList(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, _ := do(t, http.MethodDelete, srv.URL+"/api/v1/lists/"+shareSlug, "")
+
+	if status != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", status, http.StatusNoContent)
+	}
+	if queries.deleteList != (db.DeleteListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
+		t.Errorf("params = %+v, want the list and the signed-in user", queries.deleteList)
+	}
+}
+
+func TestDeleteListNotFound(t *testing.T) {
+	srv := newTestServerWith(t, &fakeQueries{err: pgx.ErrNoRows})
+
+	status, body := do(t, http.MethodDelete, srv.URL+"/api/v1/lists/"+shareSlug, "")
+
+	if status != http.StatusNotFound || body != `{"error":"list not found"}` {
+		t.Errorf("got %d %s, want 404 list not found", status, body)
+	}
+}

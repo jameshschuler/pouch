@@ -12,7 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HealthRouteImport } from './routes/health'
 import { Route as EditTokenRouteImport } from './routes/edit/$token'
-import { Route as ListsListIdRouteImport } from './routes/lists/$listId'
+import { Route as ListsSlugRouteImport } from './routes/lists/$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -29,9 +29,9 @@ const EditTokenRoute = EditTokenRouteImport.update({
   path: '/edit/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ListsListIdRoute = ListsListIdRouteImport.update({
-  id: '/lists/$listId',
-  path: '/lists/$listId',
+const ListsSlugRoute = ListsSlugRouteImport.update({
+  id: '/lists/$slug',
+  path: '/lists/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -39,34 +39,34 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/edit/$token': typeof EditTokenRoute
-  '/lists/$listId': typeof ListsListIdRoute
+  '/lists/$slug': typeof ListsSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/edit/$token': typeof EditTokenRoute
-  '/lists/$listId': typeof ListsListIdRoute
+  '/lists/$slug': typeof ListsSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
   '/edit/$token': typeof EditTokenRoute
-  '/lists/$listId': typeof ListsListIdRoute
+  '/lists/$slug': typeof ListsSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/health' | '/edit/$token' | '/lists/$listId'
+  fullPaths: '/' | '/health' | '/edit/$token' | '/lists/$slug'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/health' | '/edit/$token' | '/lists/$listId'
-  id: '__root__' | '/' | '/health' | '/edit/$token' | '/lists/$listId'
+  to: '/' | '/health' | '/edit/$token' | '/lists/$slug'
+  id: '__root__' | '/' | '/health' | '/edit/$token' | '/lists/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HealthRoute: typeof HealthRoute
   EditTokenRoute: typeof EditTokenRoute
-  ListsListIdRoute: typeof ListsListIdRoute
+  ListsSlugRoute: typeof ListsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -92,11 +92,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EditTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/lists/$listId': {
-      id: '/lists/$listId'
-      path: '/lists/$listId'
-      fullPath: '/lists/$listId'
-      preLoaderRoute: typeof ListsListIdRouteImport
+    '/lists/$slug': {
+      id: '/lists/$slug'
+      path: '/lists/$slug'
+      fullPath: '/lists/$slug'
+      preLoaderRoute: typeof ListsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -106,7 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HealthRoute: HealthRoute,
   EditTokenRoute: EditTokenRoute,
-  ListsListIdRoute: ListsListIdRoute,
+  ListsSlugRoute: ListsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

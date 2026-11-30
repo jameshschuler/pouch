@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAuthors } from "./books";
+import { bookItem, formatAuthors } from "./books";
 
 describe("formatAuthors", () => {
 	it.each([
@@ -17,5 +17,26 @@ describe("formatAuthors", () => {
 		],
 	])("formats %j as %s", (authors, text) => {
 		expect(formatAuthors(authors)).toBe(text);
+	});
+});
+
+describe("bookItem", () => {
+	it("turns a search result into a new list item", () => {
+		expect(
+			bookItem({
+				workId: "OL151798W",
+				title: "Goodnight Moon",
+				authors: ["Margaret Wise Brown"],
+				coverId: 35556,
+				coverUrl: "https://covers.openlibrary.org/b/id/35556-M.jpg",
+				firstPublishYear: 1947,
+			}),
+		).toEqual({
+			title: "Goodnight Moon",
+			workId: "OL151798W",
+			authors: ["Margaret Wise Brown"],
+			publishedYear: 1947,
+			coverId: 35556,
+		});
 	});
 });

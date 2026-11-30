@@ -70,12 +70,13 @@ export function coverUrl(coverId: number): string {
 }
 
 function toSearchResult(doc: SearchDoc): BookSearchResult {
+	const coverId = doc.cover_i && doc.cover_i > 0 ? doc.cover_i : undefined;
 	return {
 		workId: doc.key.replace("/works/", ""),
 		title: doc.title,
 		authors: doc.author_name ?? [],
-		coverUrl:
-			doc.cover_i && doc.cover_i > 0 ? coverUrl(doc.cover_i) : undefined,
+		coverId,
+		coverUrl: coverId ? coverUrl(coverId) : undefined,
 		firstPublishYear: doc.first_publish_year,
 	};
 }

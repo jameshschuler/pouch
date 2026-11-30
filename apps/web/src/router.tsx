@@ -17,10 +17,7 @@ export function getRouter() {
 		defaultPreload: "intent",
 		defaultPreloadStaleTime: 0,
 		defaultNotFoundComponent: () => (
-			<NotFound
-				title="Page not found"
-				description="This page doesn't exist. Check the link, or head back to your lists."
-			/>
+			<NotFound title="Page not found" description="This page doesn't exist." />
 		),
 	});
 

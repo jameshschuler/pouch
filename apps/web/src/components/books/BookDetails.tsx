@@ -1,0 +1,24 @@
+import { formatAuthors } from "#/lib/books";
+
+interface BookDetailsProps {
+	title: string;
+	authors: string[];
+	year?: number | null;
+}
+
+export function BookDetails({ title, authors, year }: BookDetailsProps) {
+	const byline = formatAuthors(authors);
+	return (
+		<>
+			<p className="line-clamp-2 text-sm font-medium">{title}</p>
+			{byline && (
+				<p className="truncate text-sm text-muted-foreground">{byline}</p>
+			)}
+			{year != null && (
+				<p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+					{year}
+				</p>
+			)}
+		</>
+	);
+}

@@ -115,17 +115,19 @@ func (e ListType) Valid() bool {
 }
 
 type Item struct {
-	ID         uuid.UUID  `json:"id"`
-	ListID     uuid.UUID  `json:"listId"`
-	Source     ItemSource `json:"source"`
-	ExternalID *string    `json:"externalId"`
-	Title      string     `json:"title"`
-	ImageUrl   *string    `json:"imageUrl"`
-	Notes      *string    `json:"notes"`
-	Metadata   []byte     `json:"metadata"`
-	HiddenAt   *time.Time `json:"hiddenAt"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	UpdatedAt  time.Time  `json:"updatedAt"`
+	ID            uuid.UUID  `json:"id"`
+	ListID        uuid.UUID  `json:"listId"`
+	Source        ItemSource `json:"source"`
+	ExternalID    *string    `json:"externalId"`
+	Title         string     `json:"title"`
+	ImageURL      *string    `json:"imageUrl"`
+	Notes         *string    `json:"notes"`
+	HiddenAt      *time.Time `json:"hiddenAt"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
+	Authors       []string   `json:"authors"`
+	PublishedYear *int32     `json:"publishedYear"`
+	URL           *string    `json:"url"`
 }
 
 type List struct {

@@ -20,6 +20,8 @@ var (
 	listID    = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
 	createdAt = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
 	editToken = "Ab3x9QkZ"
+	shareSlug = "k3x9QaB2cD"
+	itemID    = uuid.MustParse("5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e")
 )
 
 type fakeQueries struct {
@@ -31,6 +33,13 @@ type fakeQueries struct {
 	listsUser  uuid.UUID
 	getParams  db.GetListForMemberParams
 	joinParams db.JoinListByEditTokenParams
+	listType   db.ListType
+	items      []db.Item
+	itemsList  uuid.UUID
+	newItem    *db.CreateItemParams
+	createErr  error
+	deleteItem db.DeleteItemForMemberParams
+	deleteList db.DeleteListForMemberParams
 	err        error
 }
 
@@ -59,15 +68,42 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: arg.ID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, nil
+	listType := f.listType
+	if listType == "" {
+		listType = db.ListTypeBooks
+	}
+	return db.List{ID: listID, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken}, nil
 }
 
-func (f *fakeQueries) JoinListByEditToken(_ context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error) {
+func (f *fakeQueries) DeleteListForMember(_ context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error) {
+	f.deleteList = arg
+	return listID, f.err
+}
+
+func (f *fakeQueries) ListItemsForList(_ context.Context, listID uuid.UUID) ([]db.Item, error) {
+	f.itemsList = listID
+	return f.items, f.err
+}
+
+func (f *fakeQueries) CreateItem(_ context.Context, arg db.CreateItemParams) (db.Item, error) {
+	f.newItem = &arg
+	if f.createErr != nil {
+		return db.Item{}, f.createErr
+	}
+	return db.Item{ID: itemID, ListID: arg.ListID, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
+}
+
+func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error) {
+	f.deleteItem = arg
+	return arg.ID, f.err
+}
+
+func (f *fakeQueries) JoinListByEditToken(_ context.Context, arg db.JoinListByEditTokenParams) (string, error) {
 	f.joinParams = arg
 	if f.err != nil {
-		return uuid.Nil, f.err
+		return "", f.err
 	}
-	return listID, nil
+	return shareSlug, nil
 }
 
 func do(t *testing.T, method, url, body string) (int, string) {
@@ -249,40 +285,27 @@ func TestGetList(t *testing.T) {
 	queries := &fakeQueries{}
 	srv := newTestServerWith(t, queries)
 
-	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+listID.String(), "")
+	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+shareSlug, "")
 
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want %d", status, http.StatusOK)
 	}
-	if queries.getParams != (db.GetListForMemberParams{ID: listID, UserID: testUser.ID}) {
+	if queries.getParams != (db.GetListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `"}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `","items":[]}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
 }
 
 func TestGetListNotFound(t *testing.T) {
-	tests := []struct {
-		name string
-		id   string
-		err  error
-	}{
-		{"someone else's or missing", listID.String(), pgx.ErrNoRows},
-		{"not a uuid", "bedtime-books", nil},
-	}
+	srv := newTestServerWith(t, &fakeQueries{err: pgx.ErrNoRows})
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := newTestServerWith(t, &fakeQueries{err: tt.err})
+	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+shareSlug, "")
 
-			status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+tt.id, "")
-
-			if status != http.StatusNotFound || body != `{"error":"list not found"}` {
-				t.Errorf("got %d %s, want 404 list not found", status, body)
-			}
-		})
+	if status != http.StatusNotFound || body != `{"error":"list not found"}` {
+		t.Errorf("got %d %s, want 404 list not found", status, body)
 	}
 }
 

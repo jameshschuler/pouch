@@ -20,7 +20,11 @@ type ListStore interface {
 	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
 	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
 	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.List, error)
-	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error)
+	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (string, error)
+	DeleteListForMember(ctx context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error)
+	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
+	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
+	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
 }
 
 type Server struct {
@@ -45,7 +49,10 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 		r.Get("/me", getMe)
 		r.Get("/lists", handle(s.listLists))
 		r.Post("/lists", handle(s.createList))
-		r.Get("/lists/{id}", handle(s.getList))
+		r.Get("/lists/{slug}", handle(s.getList))
+		r.Delete("/lists/{slug}", handle(s.deleteList))
+		r.Post("/lists/{slug}/items", handle(s.createItem))
+		r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
 		r.Post("/edit-links/open", handle(s.openEditLink))
 	})
 

@@ -6,7 +6,12 @@ import { bookSearchQuery } from "#/lib/queries";
 import { BookResult } from "./BookResult";
 import { BookResultsSkeleton } from "./BookResultsSkeleton";
 
-export function BookSearchResults({ query }: { query: string }) {
+interface BookSearchResultsProps {
+	query: string;
+	slug: string;
+}
+
+export function BookSearchResults({ query, slug }: BookSearchResultsProps) {
 	const {
 		data: books,
 		error,
@@ -19,7 +24,7 @@ export function BookSearchResults({ query }: { query: string }) {
 		return (
 			<Notice
 				title="No books found"
-				description="Check the spelling, or try the author's name or the ISBN."
+				description="Try a different title, author or ISBN."
 			/>
 		);
 	}
@@ -34,7 +39,7 @@ export function BookSearchResults({ query }: { query: string }) {
 				)}
 			>
 				{books.map((book) => (
-					<BookResult key={book.workId} book={book} />
+					<BookResult key={book.workId} book={book} slug={slug} />
 				))}
 			</ul>
 		);

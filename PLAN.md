@@ -18,11 +18,11 @@ A wishlist app: lists of things you want, shared by link so people can buy them 
 Nobody has to make an account until a feature can't work without one.
 
 - Everyone starts with a Supabase anonymous session, created in the background. It has a real user ID, so anonymous users can own lists, be members and buy items like anyone else.
-- Their lists are saved on the server like anyone else's. They are never deleted.
-- Access is tied to the anonymous session in their browser. If they clear it or switch devices, a private edit link is how they get back in. Show it when a list is created.
+- Their lists are saved on the server like anyone else's. Pouch never deletes them on its own. Only someone who can edit a list can delete it.
+- Access is tied to the anonymous session in their browser. If they clear it or switch devices, a private edit link is how they get back in. A link icon on the list page shows it.
 - The share link and the edit link must be hard to mix up. Security isn't a big concern for now, so this is just about avoiding mistakes:
   - The main "Share" button only ever copies the share link (`/l/k3x9Qa`).
-  - The edit link lives in its own "Save this to get back in" spot, and looks different (`/edit/<long token>`).
+  - The edit link lives behind its own link icon, and looks different (`/edit/<8 characters>`).
 - Offer an email or Google sign-in at moments where it helps, never as a wall.
 - Signing up later keeps everything. Supabase links the anonymous user to the new account.
 
@@ -39,7 +39,7 @@ Every list is a wishlist: things someone wants, which people with the share link
 Each list also has a type, picked when it's made. The type decides how items get added:
 
 - **Books:** search Open Library. Items come with their cover, author and ISBN.
-- **Anything:** add things by hand, with a name, an optional link and a note.
+- **Anything:** add things by hand, with a name, an optional link and a note. Pasting a link fills in the name from the link itself (`/products/wooden-stacking-rings` becomes "Wooden stacking rings"). Nothing is fetched.
 
 Notes:
 - The first version had a `kind` (gift or collection), which was about the list's purpose. It was dropped in migration `00002_drop_list_kind.sql`. The type is about what goes in the list, not why.
@@ -96,6 +96,7 @@ This rule touches most of the API, so build it in from the start.
 ## Adding items
 
 - **From a URL:** read the page's Open Graph tags and JSON-LD product data for the title, image and price. Fall back to an LLM only when those are missing.
+  - Tried and dropped for now: Shopify shops (a lot of baby brands) answer server fetches with "429 Too Many Requests", and big stores block them too. Reading the name from the link works everywhere, so that's what ships. A preview service that fetches through real browsers (for example Microlink) is the likely way back in.
   - Big stores like Amazon often block scrapers. Manual entry must work from day one.
   - Fetching user-submitted URLs lets someone make the server request internal addresses. Block private IP ranges, and limit redirects, response size and timeouts.
 - **From free text:** an LLM turns something like "Sony WH-1000XM5 headphones, black" into an item.
@@ -105,9 +106,10 @@ This rule touches most of the API, so build it in from the start.
 
 - `list` (id, title, description, recipient_id, visibility, share_slug, edit_token, budget, currency, event_date, archived_at, created_at, updated_at)
   - `edit_token` is the private edit link. Opening it adds the current session as a member.
-- `item` (id, list_id, source, url, title, price, quantity, image_url, notes, metadata, hidden_at, created_at, updated_at)
-  - `source` is `url`, `manual` or `openlibrary`.
-  - `metadata` is JSON for type-specific details, like a book's author and ISBN.
+- `item` (id, list_id, source, external_id, title, authors, published_year, image_url, url, notes, price, quantity, hidden_at, created_at, updated_at)
+  - `source` is `manual` or `openlibrary` (and `url` later). A Books list only takes `openlibrary` items, and an Anything list only takes `manual` ones.
+  - `external_id` is the Open Library work, like `OL151798W`. `authors` and `published_year` are book details, kept as real columns so they're typed.
+  - `url` is the link on a hand-added item. The API only accepts `http` and `https` links.
   - Prices use the list's currency.
   - `hidden_at` is set when the owner removes an item that has claims.
 - `list_member` (list_id, user_id, role)
@@ -156,7 +158,7 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
 - **Screens:**
   - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
-  - **List** (`/lists/:id`): the title and the items. Full width, so book covers can sit in a grid on a desktop.
+  - **List** (`/lists/:slug`): the title and the items. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access. Full width, so book covers can sit in a grid on a desktop.
 - **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
 - **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
 - **PWA later**, as its own PR: web manifest, icons, Apple meta tags, and an offline fallback page.
@@ -191,7 +193,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 6. **Edit link:** the private edit link and the "Save this to get back in" screen.
 7. **Book search:** Open Library search in an "Add item" dialog.
 8. **List types:** pick Books or Anything in a "New list" dialog.
-9. **Add and remove items:** books from search, anything else by hand. An item that's already bought is hidden, not deleted.
+9. **Add and remove items:** books from search, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
 10. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
 11. **Claims:** mark an item as bought, undo it, the surprise rule and the rate limit.
 

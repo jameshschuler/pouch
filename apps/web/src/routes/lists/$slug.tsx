@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ListDetail } from "#/components/lists/ListDetail";
 
-export const Route = createFileRoute("/lists/$listId")({
+export const Route = createFileRoute("/lists/$slug")({
 	component: ListPage,
 });
 
 function ListPage() {
-	const { listId } = Route.useParams();
-	return <ListDetail listId={listId} />;
+	const { slug } = Route.useParams();
+	return <ListDetail slug={slug} />;
 }

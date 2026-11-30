@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatItemCount, isListType } from "./lists";
+import {
+	formatItemCount,
+	isListType,
+	isWebLink,
+	linkHost,
+	nameFromLink,
+} from "./lists";
 
 describe("formatItemCount", () => {
 	it.each([
@@ -21,5 +27,60 @@ describe("isListType", () => {
 		[undefined, false],
 	])("treats %j as a list type: %s", (value, want) => {
 		expect(isListType(value)).toBe(want);
+	});
+});
+
+describe("linkHost", () => {
+	it.each([
+		["https://www.example.com/rings?ref=1", "example.com"],
+		["http://shop.example.co.uk/toys", "shop.example.co.uk"],
+		["https://example.com", "example.com"],
+	])("shows %s as %s", (url, host) => {
+		expect(linkHost(url)).toBe(host);
+	});
+});
+
+describe("isWebLink", () => {
+	it.each([
+		["https://example.com/rings", true],
+		["http://localhost:3000", true],
+		["example.com/rings", false],
+		["https://", false],
+		["javascript:alert(1)", false],
+		["", false],
+	])("treats %j as a web link: %s", (value, want) => {
+		expect(isWebLink(value)).toBe(want);
+	});
+});
+
+describe("nameFromLink", () => {
+	it.each([
+		[
+			"https://kinderplanetcompany.com/products/wash-your-little-paws-cat-print",
+			"Wash your little paws cat print",
+		],
+		[
+			"https://www.amazon.com/Fisher-Price-Rock-Glow-Sonic/dp/B07XLRZJ2P?th=1",
+			"Fisher price rock glow sonic",
+		],
+		[
+			"https://www.etsy.com/listing/1234567/handmade_wooden_stacking_rings",
+			"Handmade wooden stacking rings",
+		],
+		[
+			"https://www.target.com/p/wooden-stacking-rings/-/A-12345678",
+			"Wooden stacking rings",
+		],
+		[
+			"https://shop.example.com/toys/soft%20bunny%20rattle.html",
+			"Soft bunny rattle",
+		],
+		["https://example.com/p/-wooden-stacking-rings-", "Wooden stacking rings"],
+		["https://example.com/", ""],
+		["https://example.com/products/12345", ""],
+		["https://example.com/p/A-12345", ""],
+		["https://example.com/bad%E0%A4%A", ""],
+	])("reads %s as %j", (link, name) => {
+		expect(nameFromLink(link)).toBe(name);
 	});
 });

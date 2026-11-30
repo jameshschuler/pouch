@@ -17,8 +17,8 @@ export function useCreateList() {
 		mutationFn: (input: CreateListInput) =>
 			api<List>("/lists", { method: "POST", body: JSON.stringify(input) }),
 		onSuccess: (list) => {
-			queryClient.setQueryData(listQuery(list.id).queryKey, list);
-			navigate({ to: "/lists/$listId", params: { listId: list.id } });
+			queryClient.setQueryData(listQuery(list.shareSlug).queryKey, list);
+			navigate({ to: "/lists/$slug", params: { slug: list.shareSlug } });
 			queryClient.invalidateQueries({
 				queryKey: listsQuery.queryKey,
 				exact: true,

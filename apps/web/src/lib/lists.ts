@@ -12,3 +12,52 @@ export const listTypeValues = [
 export function isListType(value: unknown): value is ListType {
 	return listTypeValues.some((type) => type === value);
 }
+
+export function linkHost(url: string): string {
+	return new URL(url).hostname.replace(/^www\./, "");
+}
+
+export function isWebLink(value: string): boolean {
+	try {
+		const { protocol, hostname } = new URL(value);
+		return (protocol === "http:" || protocol === "https:") && hostname !== "";
+	} catch {
+		return false;
+	}
+}
+
+const minWordLetters = 3;
+
+export function nameFromLink(link: string): string {
+	const segments = new URL(link).pathname.split("/").map(decodeSegment);
+	const words = segments
+		.reverse()
+		.map((segment) =>
+			segment
+				.replace(/\.[a-z0-9]+$/i, "")
+				.split(/[-_+\s]+/)
+				.filter(Boolean),
+		)
+		.find(looksLikeName);
+	if (!words) {
+		return "";
+	}
+	const name = words.join(" ").toLowerCase();
+	return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+function decodeSegment(segment: string): string {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return segment;
+	}
+}
+
+function looksLikeName(words: string[]): boolean {
+	const named = words.filter((word) => /\p{L}/u.test(word));
+	return (
+		named.length >= 2 &&
+		named.some((word) => word.replace(/\P{L}/gu, "").length >= minWordLetters)
+	);
+}
