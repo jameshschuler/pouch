@@ -10,7 +10,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
-	"github.com/jameshschuler/pouch/apps/api/internal/linkpreview"
 )
 
 type Authenticator interface {
@@ -28,17 +27,12 @@ type ListStore interface {
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
 }
 
-type LinkPreviewer interface {
-	Preview(ctx context.Context, link string) (linkpreview.Preview, error)
-}
-
 type Server struct {
-	lists    ListStore
-	previews LinkPreviewer
+	lists ListStore
 }
 
-func NewHandler(lists ListStore, previews LinkPreviewer, authenticator Authenticator, allowedOrigins []string) http.Handler {
-	s := &Server{lists: lists, previews: previews}
+func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []string) http.Handler {
+	s := &Server{lists: lists}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -60,7 +54,6 @@ func NewHandler(lists ListStore, previews LinkPreviewer, authenticator Authentic
 		r.Post("/lists/{slug}/items", handle(s.createItem))
 		r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
 		r.Post("/edit-links/open", handle(s.openEditLink))
-		r.Post("/link-previews", handle(s.previewLink))
 	})
 
 	return router

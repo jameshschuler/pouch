@@ -32,12 +32,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 
 func newTestServerWith(t *testing.T, queries *fakeQueries) *httptest.Server {
 	t.Helper()
-	return newTestServerWithPreviews(t, queries, &fakePreviewer{})
-}
-
-func newTestServerWithPreviews(t *testing.T, queries *fakeQueries, previews *fakePreviewer) *httptest.Server {
-	t.Helper()
-	srv := httptest.NewServer(NewHandler(queries, previews, fakeAuthenticator{user: testUser}, []string{allowedOrigin}))
+	srv := httptest.NewServer(NewHandler(queries, fakeAuthenticator{user: testUser}, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 	return srv
 }

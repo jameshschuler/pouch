@@ -31,10 +31,6 @@ func conflict(message string) error {
 	return apiError{status: http.StatusConflict, message: message}
 }
 
-func unprocessable(message string) error {
-	return apiError{status: http.StatusUnprocessableEntity, message: message}
-}
-
 func notFound(message string) error {
 	return apiError{status: http.StatusNotFound, message: message}
 }

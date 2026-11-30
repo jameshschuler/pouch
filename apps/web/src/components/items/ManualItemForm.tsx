@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Textarea } from "#/components/ui/textarea";
 import { useAddItem } from "#/hooks/useAddItem";
-import { useLinkPreview } from "#/hooks/useLinkPreview";
-import { LinkPreviewStatus } from "./LinkPreviewStatus";
+import { isWebLink, nameFromLink } from "#/lib/lists";
 
 interface ManualItemFormProps {
 	slug: string;
@@ -16,35 +15,27 @@ export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
 	const [title, setTitle] = useState("");
 	const [url, setUrl] = useState("");
 	const [notes, setNotes] = useState("");
+	const nameFromLastLink = useRef("");
 	const addItem = useAddItem(slug);
-	const preview = useLinkPreview(url);
 	const trimmedTitle = title.trim();
-	const imageUrl = (preview.enabled && preview.data?.imageUrl) || "";
 
-	const filled = useRef({ title: "", notes: "" });
-
-	useEffect(() => {
-		if (!preview.data) {
-			return;
+	function handleUrlChange(value: string) {
+		const link = value.trim();
+		const name = isWebLink(link) ? nameFromLink(link) : "";
+		setUrl(value);
+		if (title === "" || title === nameFromLastLink.current) {
+			setTitle(name);
 		}
-		const { title: lastTitle, notes: lastNotes } = filled.current;
-		const { title: nextTitle, description: nextNotes } = preview.data;
-		setTitle((current) =>
-			current === "" || current === lastTitle ? nextTitle : current,
-		);
-		setNotes((current) =>
-			current === "" || current === lastNotes ? nextNotes : current,
-		);
-		filled.current = { title: nextTitle, notes: nextNotes };
-	}, [preview.data]);
+		nameFromLastLink.current = name;
+	}
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (trimmedTitle === "" || addItem.isPending || preview.reading) {
+		if (trimmedTitle === "" || addItem.isPending) {
 			return;
 		}
 		addItem.mutate(
-			{ title: trimmedTitle, url: url.trim(), imageUrl, notes: notes.trim() },
+			{ title: trimmedTitle, url: url.trim(), notes: notes.trim() },
 			{ onSuccess: onAdded },
 		);
 	}
@@ -60,14 +51,9 @@ export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
 					id="item-url"
 					type="url"
 					value={url}
-					onChange={(event) => setUrl(event.target.value)}
-					placeholder="Paste a link to fill in the rest"
+					onChange={(event) => handleUrlChange(event.target.value)}
+					placeholder="Paste a link to fill in the name"
 					autoComplete="off"
-				/>
-				<LinkPreviewStatus
-					preview={preview.enabled ? preview.data : undefined}
-					loading={preview.reading}
-					failed={preview.enabled && preview.isError}
 				/>
 			</div>
 			<div className="flex flex-col gap-2">
@@ -99,14 +85,10 @@ export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
 			<Button
 				type="submit"
 				size="lg"
-				disabled={trimmedTitle === "" || addItem.isPending || preview.reading}
+				disabled={trimmedTitle === "" || addItem.isPending}
 				className="mt-auto sm:mt-0 sm:self-end"
 			>
-				{addItem.isPending
-					? "Adding…"
-					: preview.reading
-						? "Reading the page…"
-						: "Add item"}
+				{addItem.isPending ? "Adding…" : "Add item"}
 			</Button>
 		</form>
 	);

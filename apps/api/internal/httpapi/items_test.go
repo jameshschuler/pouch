@@ -67,16 +67,13 @@ func TestCreateManualItem(t *testing.T) {
 	queries := &fakeQueries{listType: db.ListTypeAnything}
 	srv := newTestServerWith(t, queries)
 
-	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Wooden stacking rings","url":" https://example.com/rings ","imageUrl":"https://cdn.example.com/rings.jpg","notes":""}`)
+	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Wooden stacking rings","url":" https://example.com/rings ","notes":""}`)
 
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
 	}
 	got := queries.newItem
-	if got.ImageURL == nil || *got.ImageURL != "https://cdn.example.com/rings.jpg" {
-		t.Errorf("image = %v", got.ImageURL)
-	}
-	if got.Source != db.ItemSourceManual || got.ExternalID != nil || got.Notes != nil {
+	if got.Source != db.ItemSourceManual || got.ExternalID != nil || got.ImageURL != nil || got.Notes != nil {
 		t.Errorf("params = %+v", got)
 	}
 	if got.URL == nil || *got.URL != "https://example.com/rings" {
@@ -86,7 +83,7 @@ func TestCreateManualItem(t *testing.T) {
 
 func TestCreateBookTrimsOpenLibraryDetails(t *testing.T) {
 	queries := &fakeQueries{}
-	srv := newTestServerWithPreviews(t, queries, &fakePreviewer{})
+	srv := newTestServerWith(t, queries)
 	longName := strings.Repeat("a", 300)
 	body := `{"title":"` + strings.Repeat("t", 600) + `","workId":"OL1W","authors":["` + longName + `",` + strings.Repeat(`"B",`, 25) + `"C"]}`
 
@@ -148,9 +145,7 @@ func TestCreateItemRejectsBadInput(t *testing.T) {
 		{"notes too long", db.ListTypeAnything, `{"title":"Rings","notes":"` + strings.Repeat("a", 1001) + `"}`, "notes must be 1000 characters or fewer"},
 		{"book without work", db.ListTypeBooks, `{"title":"Goodnight Moon"}`, "workId must be an Open Library work like OL151798W"},
 		{"book with edition id", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL7353617M"}`, "workId must be an Open Library work like OL151798W"},
-		{"book with link", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","url":"https://example.com"}`, "books come from Open Library and can't have a link or image"},
-		{"book with image", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","imageUrl":"https://example.com/a.jpg"}`, "books come from Open Library and can't have a link or image"},
-		{"manual with bad image", db.ListTypeAnything, `{"title":"Rings","imageUrl":"data:image/png;base64,AAAA"}`, "imageUrl must be a web address starting with http:// or https://"},
+		{"book with link", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","url":"https://example.com"}`, "books come from Open Library and can't have a link"},
 		{"book with bad cover", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","coverId":-1}`, "coverId must be positive"},
 		{"manual with book details", db.ListTypeAnything, `{"title":"Rings","workId":"OL1W"}`, "only book lists take Open Library details"},
 		{"manual with non-web link", db.ListTypeAnything, `{"title":"Rings","url":"javascript:alert(1)"}`, "link must be a web address starting with http:// or https://"},

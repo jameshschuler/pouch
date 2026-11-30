@@ -37,14 +37,7 @@ export interface NewBookItem {
 export interface NewManualItem {
 	title: string;
 	url: string;
-	imageUrl: string;
 	notes: string;
-}
-
-export interface LinkPreview {
-	title: string;
-	description: string;
-	imageUrl: string;
 }
 
 export type NewItem = NewBookItem | NewManualItem;

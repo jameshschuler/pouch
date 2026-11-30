@@ -18,7 +18,7 @@ export function ListGate({ slug, children }: ListGateProps) {
 		return (
 			<NotFound
 				title="List not found"
-				description="It may have been deleted, or it belongs to a different session."
+				description="It may have been deleted."
 			/>
 		);
 	}

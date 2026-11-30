@@ -35,7 +35,6 @@ type itemRequest struct {
 	PublishedYear *int32   `json:"publishedYear"`
 	CoverID       *int     `json:"coverId"`
 	URL           string   `json:"url"`
-	ImageURL      string   `json:"imageUrl"`
 	Notes         string   `json:"notes"`
 }
 
@@ -133,8 +132,8 @@ func newItemParams(list db.List, body itemRequest) (db.CreateItemParams, error) 
 }
 
 func bookParams(params db.CreateItemParams, body itemRequest) (db.CreateItemParams, error) {
-	if body.URL != "" || body.ImageURL != "" {
-		return db.CreateItemParams{}, badRequest("books come from Open Library and can't have a link or image")
+	if body.URL != "" {
+		return db.CreateItemParams{}, badRequest("books come from Open Library and can't have a link")
 	}
 	if !workIDPattern.MatchString(body.WorkID) {
 		return db.CreateItemParams{}, badRequest("workId must be an Open Library work like OL151798W")
@@ -170,13 +169,6 @@ func manualParams(params db.CreateItemParams, body itemRequest) (db.CreateItemPa
 			return db.CreateItemParams{}, badRequest("link must be a web address starting with http:// or https://")
 		}
 		params.URL = &web
-	}
-	if image := strings.TrimSpace(body.ImageURL); image != "" {
-		web, ok := weblink.Clean(image)
-		if !ok {
-			return db.CreateItemParams{}, badRequest("imageUrl must be a web address starting with http:// or https://")
-		}
-		params.ImageURL = &web
 	}
 	return params, nil
 }

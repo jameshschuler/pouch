@@ -23,8 +23,7 @@ export function EditLinkDialog({ editToken }: { editToken: string }) {
 				<DialogHeader className="pr-8">
 					<DialogTitle className="leading-normal">Your edit link</DialogTitle>
 					<DialogDescription>
-						Open this link to edit the list on another phone or computer. It's
-						just for you, not for sharing with family.
+						Use this link to edit the list on another device.
 					</DialogDescription>
 				</DialogHeader>
 				<EditLinkField url={editLinkUrl(window.location.origin, editToken)} />

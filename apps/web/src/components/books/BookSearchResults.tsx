@@ -24,7 +24,7 @@ export function BookSearchResults({ query, slug }: BookSearchResultsProps) {
 		return (
 			<Notice
 				title="No books found"
-				description="Check the spelling, or try the author's name or the ISBN."
+				description="Try a different title, author or ISBN."
 			/>
 		);
 	}

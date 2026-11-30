@@ -4,7 +4,6 @@ import { BookDetails } from "#/components/books/BookDetails";
 import { buttonVariants } from "#/components/ui/button";
 import { linkHost } from "#/lib/lists";
 import type { Item } from "#/types/api";
-import { ItemImage } from "./ItemImage";
 import { RemoveItemButton } from "./RemoveItemButton";
 
 interface ItemCardProps {
@@ -15,10 +14,8 @@ interface ItemCardProps {
 export function ItemCard({ item, slug }: ItemCardProps) {
 	return (
 		<li className="flex min-w-0 gap-3 rounded-lg border border-border p-3">
-			{item.source === "openlibrary" ? (
+			{item.source === "openlibrary" && (
 				<BookCover url={item.imageUrl ?? undefined} />
-			) : (
-				item.imageUrl && <ItemImage url={item.imageUrl} />
 			)}
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<BookDetails

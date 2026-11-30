@@ -24,7 +24,7 @@ export function RemoveItemButton({ item, slug }: RemoveItemButtonProps) {
 				</Button>
 			}
 			title={`Remove ${item.title}?`}
-			description="It comes off the list for everyone who can open it."
+			description="This removes it from the list."
 			confirmLabel="Remove"
 			pending={removeItem.isPending}
 			error={removeItem.error}

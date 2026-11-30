@@ -39,7 +39,7 @@ Every list is a wishlist: things someone wants, which people with the share link
 Each list also has a type, picked when it's made. The type decides how items get added:
 
 - **Books:** search Open Library. Items come with their cover, author and ISBN.
-- **Anything:** add things by hand, with a name, an optional link and a note. Pasting a link fills in the name, note and picture from the page.
+- **Anything:** add things by hand, with a name, an optional link and a note. Pasting a link fills in the name from the link itself (`/products/wooden-stacking-rings` becomes "Wooden stacking rings"). Nothing is fetched.
 
 Notes:
 - The first version had a `kind` (gift or collection), which was about the list's purpose. It was dropped in migration `00002_drop_list_kind.sql`. The type is about what goes in the list, not why.
@@ -95,7 +95,8 @@ This rule touches most of the API, so build it in from the start.
 
 ## Adding items
 
-- **From a URL:** read the page's Open Graph tags for the title, description and image. This is done for Anything lists. Next: JSON-LD product data for the price, and an LLM only when the tags are missing.
+- **From a URL:** read the page's Open Graph tags and JSON-LD product data for the title, image and price. Fall back to an LLM only when those are missing.
+  - Tried and dropped for now: Shopify shops (a lot of baby brands) answer server fetches with "429 Too Many Requests", and big stores block them too. Reading the name from the link works everywhere, so that's what ships. A preview service that fetches through real browsers (for example Microlink) is the likely way back in.
   - Big stores like Amazon often block scrapers. Manual entry must work from day one.
   - Fetching user-submitted URLs lets someone make the server request internal addresses. Block private IP ranges, and limit redirects, response size and timeouts.
 - **From free text:** an LLM turns something like "Sony WH-1000XM5 headphones, black" into an item.
@@ -192,7 +193,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 6. **Edit link:** the private edit link and the "Save this to get back in" screen.
 7. **Book search:** Open Library search in an "Add item" dialog.
 8. **List types:** pick Books or Anything in a "New list" dialog.
-9. **Add and remove items:** books from search, anything else by hand or from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
+9. **Add and remove items:** books from search, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
 10. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
 11. **Claims:** mark an item as bought, undo it, the surprise rule and the rate limit.
 

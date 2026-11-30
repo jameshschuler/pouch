@@ -2,12 +2,10 @@ import { cn } from "cn";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { BookSearch } from "#/components/books/BookSearch";
-import { listTypes } from "#/components/lists/list-types";
 import { SheetDialogContent } from "#/components/shared/SheetDialogContent";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
@@ -27,13 +25,8 @@ export function AddItemDialog({ list }: { list: List }) {
 			<SheetDialogContent
 				className={cn(list.type === "books" && "sm:h-[min(40rem,85dvh)]")}
 			>
-				<DialogHeader className="min-w-0 pr-8">
-					<DialogTitle className="truncate leading-normal">
-						Add to {list.title}
-					</DialogTitle>
-					<DialogDescription>
-						{listTypes[list.type].addDescription}
-					</DialogDescription>
+				<DialogHeader className="pr-8">
+					<DialogTitle className="leading-normal">Add item</DialogTitle>
 				</DialogHeader>
 				{list.type === "books" ? (
 					<BookSearch slug={list.shareSlug} />
