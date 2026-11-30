@@ -16,6 +16,7 @@ import (
 	"github.com/jameshschuler/pouch/apps/api/internal/config"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpapi"
+	"github.com/jameshschuler/pouch/apps/api/internal/linkpreview"
 )
 
 func main() {
@@ -46,7 +47,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewHandler(db.New(pool), auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), cfg.AllowedOrigins),
+		Handler:           httpapi.NewHandler(db.New(pool), linkpreview.New(), auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), cfg.AllowedOrigins),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

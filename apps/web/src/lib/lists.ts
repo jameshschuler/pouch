@@ -12,3 +12,16 @@ export const listTypeValues = [
 export function isListType(value: unknown): value is ListType {
 	return listTypeValues.some((type) => type === value);
 }
+
+export function linkHost(url: string): string {
+	return new URL(url).hostname.replace(/^www\./, "");
+}
+
+export function isWebLink(value: string): boolean {
+	try {
+		const { protocol, hostname } = new URL(value);
+		return (protocol === "http:" || protocol === "https:") && hostname !== "";
+	} catch {
+		return false;
+	}
+}

@@ -1,31 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./api", () => ({
-	api: vi.fn().mockResolvedValue({ listId: "list-1" }),
+	api: vi.fn().mockResolvedValue({ shareSlug: "k3x9QaB2cD" }),
 }));
 
 const { api } = await import("./api");
-const {
-	editLinkUrl,
-	isEditLinkSaved,
-	markEditLinkSaved,
-	openEditLink,
-	withoutProtocol,
-} = await import("./edit-links");
-
-function memoryStorage(): Storage {
-	const items = new Map<string, string>();
-	return {
-		get length() {
-			return items.size;
-		},
-		clear: () => items.clear(),
-		getItem: (key) => items.get(key) ?? null,
-		key: (index) => [...items.keys()][index] ?? null,
-		removeItem: (key) => items.delete(key),
-		setItem: (key, value) => items.set(key, value),
-	};
-}
+const { editLinkUrl, openEditLink, withoutProtocol } = await import(
+	"./edit-links"
+);
 
 afterEach(() => {
 	vi.mocked(api).mockClear();
@@ -49,28 +31,10 @@ describe("withoutProtocol", () => {
 	});
 });
 
-describe("isEditLinkSaved", () => {
-	it("is false until the list is marked saved", () => {
-		const storage = memoryStorage();
-
-		expect(isEditLinkSaved(storage, "list-1")).toBe(false);
-		markEditLinkSaved(storage, "list-1");
-		expect(isEditLinkSaved(storage, "list-1")).toBe(true);
-	});
-
-	it("keeps each list separate", () => {
-		const storage = memoryStorage();
-
-		markEditLinkSaved(storage, "list-1");
-
-		expect(isEditLinkSaved(storage, "list-2")).toBe(false);
-	});
-});
-
 describe("openEditLink", () => {
 	it("posts the token in the body and returns the list it opened", async () => {
 		await expect(openEditLink("Ab3x9QkZ")).resolves.toEqual({
-			listId: "list-1",
+			shareSlug: "k3x9QaB2cD",
 		});
 
 		expect(api).toHaveBeenCalledWith("/edit-links/open", {

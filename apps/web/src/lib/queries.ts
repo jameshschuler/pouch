@@ -1,5 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { List, ListSummary } from "#/types/api";
+import type { LinkPreview, List, ListSummary } from "#/types/api";
 import { api } from "./api";
 import { shouldRetry } from "./http-errors";
 import { SearchTimeoutError, searchBooks, searchStaleMs } from "./openlibrary";
@@ -9,10 +9,10 @@ export const listsQuery = queryOptions({
 	queryFn: () => api<ListSummary[]>("/lists"),
 });
 
-export const listQuery = (id: string) =>
+export const listQuery = (slug: string) =>
 	queryOptions({
-		queryKey: ["lists", id],
-		queryFn: () => api<List>(`/lists/${encodeURIComponent(id)}`),
+		queryKey: ["lists", slug],
+		queryFn: () => api<List>(`/lists/${encodeURIComponent(slug)}`),
 	});
 
 export const bookSearchQuery = (query: string) =>
@@ -24,4 +24,15 @@ export const bookSearchQuery = (query: string) =>
 		retry: (failureCount, error) =>
 			!(error instanceof SearchTimeoutError) &&
 			shouldRetry(failureCount, error),
+	});
+
+export const linkPreviewQuery = (url: string) =>
+	queryOptions({
+		queryKey: ["link-preview", url],
+		queryFn: () =>
+			api<LinkPreview>("/link-previews", {
+				method: "POST",
+				body: JSON.stringify({ url }),
+			}),
+		staleTime: Number.POSITIVE_INFINITY,
 	});

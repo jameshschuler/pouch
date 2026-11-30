@@ -7,8 +7,8 @@ export function ListCard({ list }: { list: ListSummary }) {
 	return (
 		<li className="min-w-0">
 			<Link
-				to="/lists/$listId"
-				params={{ listId: list.id }}
+				to="/lists/$slug"
+				params={{ slug: list.shareSlug }}
 				className="flex min-w-0 flex-col gap-1 rounded-lg border border-border p-4 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 			>
 				<span className="truncate text-sm font-medium">{list.title}</span>

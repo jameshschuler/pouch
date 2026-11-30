@@ -35,15 +35,20 @@ type listSummaryResponse struct {
 
 type listDetailResponse struct {
 	listResponse
-	EditToken string `json:"editToken"`
+	EditToken string         `json:"editToken"`
+	Items     []itemResponse `json:"items"`
 }
 
 func newListResponse(list db.List) listResponse {
 	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
 }
 
-func newListDetailResponse(list db.List) listDetailResponse {
-	return listDetailResponse{listResponse: newListResponse(list), EditToken: list.EditToken}
+func newListDetailResponse(list db.List, items []db.Item) listDetailResponse {
+	res := listDetailResponse{listResponse: newListResponse(list), EditToken: list.EditToken, Items: make([]itemResponse, 0, len(items))}
+	for _, item := range items {
+		res.Items = append(res.Items, newItemResponse(item))
+	}
+	return res
 }
 
 func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
@@ -83,7 +88,7 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("create list: %w", err)
 	}
-	httpjson.Write(w, http.StatusCreated, newListDetailResponse(list))
+	httpjson.Write(w, http.StatusCreated, newListDetailResponse(list, nil))
 	return nil
 }
 
@@ -104,17 +109,39 @@ func (s *Server) createListWithUniqueLinks(ctx context.Context, params db.Create
 }
 
 func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	list, err := s.listForMember(r)
 	if err != nil {
-		return notFound("list not found")
+		return err
 	}
-	list, err := s.lists.GetListForMember(r.Context(), db.GetListForMemberParams{ID: id, UserID: auth.FromContext(r.Context()).ID})
+	items, err := s.lists.ListItemsForList(r.Context(), list.ID)
+	if err != nil {
+		return fmt.Errorf("list items: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newListDetailResponse(list, items))
+	return nil
+}
+
+func (s *Server) deleteList(w http.ResponseWriter, r *http.Request) error {
+	params := db.DeleteListForMemberParams{ShareSlug: chi.URLParam(r, "slug"), UserID: auth.FromContext(r.Context()).ID}
+	_, err := s.lists.DeleteListForMember(r.Context(), params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return notFound("list not found")
 	}
 	if err != nil {
-		return fmt.Errorf("get list: %w", err)
+		return fmt.Errorf("delete list: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newListDetailResponse(list))
+	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+func (s *Server) listForMember(r *http.Request) (db.List, error) {
+	params := db.GetListForMemberParams{ShareSlug: chi.URLParam(r, "slug"), UserID: auth.FromContext(r.Context()).ID}
+	list, err := s.lists.GetListForMember(r.Context(), params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return db.List{}, notFound("list not found")
+	}
+	if err != nil {
+		return db.List{}, fmt.Errorf("get list: %w", err)
+	}
+	return list, nil
 }

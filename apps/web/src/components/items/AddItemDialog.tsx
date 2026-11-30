@@ -1,5 +1,8 @@
+import { cn } from "cn";
 import { PlusIcon } from "lucide-react";
+import { useState } from "react";
 import { BookSearch } from "#/components/books/BookSearch";
+import { listTypes } from "#/components/lists/list-types";
 import { SheetDialogContent } from "#/components/shared/SheetDialogContent";
 import { Button } from "#/components/ui/button";
 import {
@@ -9,24 +12,37 @@ import {
 	DialogTitle,
 	DialogTrigger,
 } from "#/components/ui/dialog";
+import type { List } from "#/types/api";
+import { ManualItemForm } from "./ManualItemForm";
 
-export function AddItemDialog({ listTitle }: { listTitle: string }) {
+export function AddItemDialog({ list }: { list: List }) {
+	const [open, setOpen] = useState(false);
+
 	return (
-		<Dialog>
+		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger render={<Button />}>
 				<PlusIcon data-icon="inline-start" />
 				Add item
 			</DialogTrigger>
-			<SheetDialogContent className="sm:h-[min(40rem,85dvh)]">
+			<SheetDialogContent
+				className={cn(list.type === "books" && "sm:h-[min(40rem,85dvh)]")}
+			>
 				<DialogHeader className="min-w-0 pr-8">
 					<DialogTitle className="truncate leading-normal">
-						Add to {listTitle}
+						Add to {list.title}
 					</DialogTitle>
 					<DialogDescription>
-						Search Open Library for a book by title, author or ISBN.
+						{listTypes[list.type].addDescription}
 					</DialogDescription>
 				</DialogHeader>
-				<BookSearch />
+				{list.type === "books" ? (
+					<BookSearch slug={list.shareSlug} />
+				) : (
+					<ManualItemForm
+						slug={list.shareSlug}
+						onAdded={() => setOpen(false)}
+					/>
+				)}
 			</SheetDialogContent>
 		</Dialog>
 	);

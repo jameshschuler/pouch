@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/pouch/apps/api/internal/auth"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
@@ -13,7 +12,7 @@ import (
 )
 
 type openEditLinkResponse struct {
-	ListID uuid.UUID `json:"listId"`
+	ShareSlug string `json:"shareSlug"`
 }
 
 func (s *Server) openEditLink(w http.ResponseWriter, r *http.Request) error {
@@ -28,13 +27,13 @@ func (s *Server) openEditLink(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	params := db.JoinListByEditTokenParams{EditToken: body.Token, UserID: auth.FromContext(r.Context()).ID}
-	listID, err := s.lists.JoinListByEditToken(r.Context(), params)
+	slug, err := s.lists.JoinListByEditToken(r.Context(), params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return notFound("edit link not found")
 	}
 	if err != nil {
 		return fmt.Errorf("open edit link: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, openEditLinkResponse{ListID: listID})
+	httpjson.Write(w, http.StatusOK, openEditLinkResponse{ShareSlug: slug})
 	return nil
 }

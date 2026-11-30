@@ -6,7 +6,12 @@ import { bookSearchQuery } from "#/lib/queries";
 import { BookResult } from "./BookResult";
 import { BookResultsSkeleton } from "./BookResultsSkeleton";
 
-export function BookSearchResults({ query }: { query: string }) {
+interface BookSearchResultsProps {
+	query: string;
+	slug: string;
+}
+
+export function BookSearchResults({ query, slug }: BookSearchResultsProps) {
 	const {
 		data: books,
 		error,
@@ -34,7 +39,7 @@ export function BookSearchResults({ query }: { query: string }) {
 				)}
 			>
 				{books.map((book) => (
-					<BookResult key={book.workId} book={book} />
+					<BookResult key={book.workId} book={book} slug={slug} />
 				))}
 			</ul>
 		);

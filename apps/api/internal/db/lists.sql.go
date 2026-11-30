@@ -65,19 +65,38 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateL
 	return i, err
 }
 
+const deleteListForMember = `-- name: DeleteListForMember :one
+delete from pouch.lists l
+using pouch.list_members m
+where l.share_slug = $1 and m.list_id = l.id and m.user_id = $2
+returning l.id
+`
+
+type DeleteListForMemberParams struct {
+	ShareSlug string    `json:"shareSlug"`
+	UserID    uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) DeleteListForMember(ctx context.Context, arg DeleteListForMemberParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteListForMember, arg.ShareSlug, arg.UserID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getListForMember = `-- name: GetListForMember :one
 select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
-where l.id = $1 and m.user_id = $2
+where l.share_slug = $1 and m.user_id = $2
 `
 
 type GetListForMemberParams struct {
-	ID     uuid.UUID `json:"id"`
-	UserID uuid.UUID `json:"userId"`
+	ShareSlug string    `json:"shareSlug"`
+	UserID    uuid.UUID `json:"userId"`
 }
 
 func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberParams) (List, error) {
-	row := q.db.QueryRow(ctx, getListForMember, arg.ID, arg.UserID)
+	row := q.db.QueryRow(ctx, getListForMember, arg.ShareSlug, arg.UserID)
 	var i List
 	err := row.Scan(
 		&i.ID,
@@ -94,13 +113,13 @@ func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberPara
 
 const joinListByEditToken = `-- name: JoinListByEditToken :one
 with list as (
-  select id from pouch.lists where edit_token = $1
+  select id, share_slug from pouch.lists where edit_token = $1
 ), joined as (
   insert into pouch.list_members (list_id, user_id)
   select id, $2 from list
   on conflict do nothing
 )
-select id from list
+select share_slug from list
 `
 
 type JoinListByEditTokenParams struct {
@@ -108,11 +127,11 @@ type JoinListByEditTokenParams struct {
 	UserID    uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) JoinListByEditToken(ctx context.Context, arg JoinListByEditTokenParams) (uuid.UUID, error) {
+func (q *Queries) JoinListByEditToken(ctx context.Context, arg JoinListByEditTokenParams) (string, error) {
 	row := q.db.QueryRow(ctx, joinListByEditToken, arg.EditToken, arg.UserID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var share_slug string
+	err := row.Scan(&share_slug)
+	return share_slug, err
 }
 
 const listListsForMember = `-- name: ListListsForMember :many

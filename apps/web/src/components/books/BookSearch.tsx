@@ -9,7 +9,7 @@ import { BookSearchResults } from "./BookSearchResults";
 
 const typingPauseMs = 300;
 
-export function BookSearch() {
+export function BookSearch({ slug }: { slug: string }) {
 	const [query, setQuery] = useState("");
 	const typed = query.trim();
 	const searchQuery = useDebouncedValue(typed, typingPauseMs);
@@ -44,7 +44,9 @@ export function BookSearch() {
 				</output>
 			</div>
 			<div className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4">
-				{isSearchable(searchQuery) && <BookSearchResults query={searchQuery} />}
+				{isSearchable(searchQuery) && (
+					<BookSearchResults query={searchQuery} slug={slug} />
+				)}
 			</div>
 		</>
 	);

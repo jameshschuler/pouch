@@ -21,7 +21,7 @@ func TestOpenEditLink(t *testing.T) {
 	if queries.joinParams != (db.JoinListByEditTokenParams{EditToken: editToken, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the token and the signed-in user", queries.joinParams)
 	}
-	if want := `{"listId":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b"}`; body != want {
+	if want := `{"shareSlug":"k3x9QaB2cD"}`; body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
 }

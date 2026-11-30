@@ -22,14 +22,20 @@ order by l.created_at desc, l.id desc;
 -- name: GetListForMember :one
 select l.* from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
-where l.id = @id and m.user_id = @user_id;
+where l.share_slug = @share_slug and m.user_id = @user_id;
 
 -- name: JoinListByEditToken :one
 with list as (
-  select id from pouch.lists where edit_token = @edit_token
+  select id, share_slug from pouch.lists where edit_token = @edit_token
 ), joined as (
   insert into pouch.list_members (list_id, user_id)
   select id, @user_id from list
   on conflict do nothing
 )
-select id from list;
+select share_slug from list;
+
+-- name: DeleteListForMember :one
+delete from pouch.lists l
+using pouch.list_members m
+where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id
+returning l.id;

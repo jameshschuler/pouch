@@ -7,12 +7,12 @@ import { listQuery } from "#/lib/queries";
 import type { List } from "#/types/api";
 
 interface ListGateProps {
-	listId: string;
+	slug: string;
 	children: (list: List) => React.ReactNode;
 }
 
-export function ListGate({ listId, children }: ListGateProps) {
-	const { data: list, error, isPending, refetch } = useQuery(listQuery(listId));
+export function ListGate({ slug, children }: ListGateProps) {
+	const { data: list, error, isPending, refetch } = useQuery(listQuery(slug));
 
 	if (error instanceof ApiError && error.status === 404) {
 		return (

@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
+	"github.com/jameshschuler/pouch/apps/api/internal/linkpreview"
 )
 
 type Authenticator interface {
@@ -20,15 +21,24 @@ type ListStore interface {
 	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
 	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
 	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.List, error)
-	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error)
+	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (string, error)
+	DeleteListForMember(ctx context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error)
+	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
+	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
+	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
+}
+
+type LinkPreviewer interface {
+	Preview(ctx context.Context, link string) (linkpreview.Preview, error)
 }
 
 type Server struct {
-	lists ListStore
+	lists    ListStore
+	previews LinkPreviewer
 }
 
-func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []string) http.Handler {
-	s := &Server{lists: lists}
+func NewHandler(lists ListStore, previews LinkPreviewer, authenticator Authenticator, allowedOrigins []string) http.Handler {
+	s := &Server{lists: lists, previews: previews}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -45,8 +55,12 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 		r.Get("/me", getMe)
 		r.Get("/lists", handle(s.listLists))
 		r.Post("/lists", handle(s.createList))
-		r.Get("/lists/{id}", handle(s.getList))
+		r.Get("/lists/{slug}", handle(s.getList))
+		r.Delete("/lists/{slug}", handle(s.deleteList))
+		r.Post("/lists/{slug}/items", handle(s.createItem))
+		r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
 		r.Post("/edit-links/open", handle(s.openEditLink))
+		r.Post("/link-previews", handle(s.previewLink))
 	})
 
 	return router
