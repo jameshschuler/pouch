@@ -111,6 +111,26 @@ func (q *Queries) GetListForMember(ctx context.Context, arg GetListForMemberPara
 	return i, err
 }
 
+const getSharedList = `-- name: GetSharedList :one
+select id, title, description, share_slug, created_at, updated_at, edit_token, type from pouch.lists where share_slug = $1
+`
+
+func (q *Queries) GetSharedList(ctx context.Context, shareSlug string) (List, error) {
+	row := q.db.QueryRow(ctx, getSharedList, shareSlug)
+	var i List
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.ShareSlug,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EditToken,
+		&i.Type,
+	)
+	return i, err
+}
+
 const joinListByEditToken = `-- name: JoinListByEditToken :one
 with list as (
   select id, share_slug from pouch.lists where edit_token = $1

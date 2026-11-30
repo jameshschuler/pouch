@@ -32,6 +32,7 @@ type fakeQueries struct {
 	lists      []db.ListListsForMemberRow
 	listsUser  uuid.UUID
 	getParams  db.GetListForMemberParams
+	sharedSlug string
 	joinParams db.JoinListByEditTokenParams
 	listType   db.ListType
 	items      []db.Item
@@ -73,6 +74,14 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 		listType = db.ListTypeBooks
 	}
 	return db.List{ID: listID, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken}, nil
+}
+
+func (f *fakeQueries) GetSharedList(_ context.Context, slug string) (db.List, error) {
+	f.sharedSlug = slug
+	if f.err != nil {
+		return db.List{}, f.err
+	}
+	return db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: slug, CreatedAt: createdAt, EditToken: editToken}, nil
 }
 
 func (f *fakeQueries) DeleteListForMember(_ context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error) {
