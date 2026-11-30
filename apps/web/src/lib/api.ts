@@ -1,4 +1,4 @@
-import { ApiError } from "./http-errors";
+import { readResponse } from "./http-errors";
 import { ensureSession } from "./supabase";
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -12,13 +12,5 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 		`${import.meta.env.VITE_API_URL}/api/v1${path}`,
 		{ ...init, headers },
 	);
-
-	if (!response.ok) {
-		const body = await response.json().catch(() => ({}));
-		throw new ApiError(response.status, body.error ?? response.statusText);
-	}
-	if (response.status === 204) {
-		return undefined as T;
-	}
-	return response.json() as Promise<T>;
+	return readResponse<T>(response);
 }

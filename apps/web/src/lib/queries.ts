@@ -1,8 +1,9 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { List, ListSummary } from "#/types/api";
+import type { List, ListSummary, SharedList } from "#/types/api";
 import { api } from "./api";
 import { shouldRetry } from "./http-errors";
 import { SearchTimeoutError, searchBooks, searchStaleMs } from "./openlibrary";
+import { publicApi } from "./public-api";
 
 export const listsQuery = queryOptions({
 	queryKey: ["lists"],
@@ -24,4 +25,15 @@ export const bookSearchQuery = (query: string) =>
 		retry: (failureCount, error) =>
 			!(error instanceof SearchTimeoutError) &&
 			shouldRetry(failureCount, error),
+	});
+
+// Long enough that the page doesn't fetch again right after the server rendered it.
+const sharedListStaleMs = 30_000;
+
+export const sharedListQuery = (slug: string) =>
+	queryOptions({
+		queryKey: ["shared-lists", slug],
+		queryFn: () =>
+			publicApi<SharedList>(`/shared-lists/${encodeURIComponent(slug)}`),
+		staleTime: sharedListStaleMs,
 	});

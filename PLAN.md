@@ -158,7 +158,8 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
 - **Screens:**
   - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
-  - **List** (`/lists/:slug`): the title and the items. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access. Full width, so book covers can sit in a grid on a desktop.
+  - **List** (`/lists/:slug`): the title and the items. Full width, so book covers can sit in a grid on a desktop. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access.
+  - **Share page** (`/l/:slug`): the read-only list for givers. Anyone with the link can open it without signing in. It's rendered on the server, so chat apps show the title, item count and the newest item's picture in their link preview. The list page's Share button copies this link.
 - **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
 - **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
 - **PWA later**, as its own PR: web manifest, icons, Apple meta tags, and an offline fallback page.

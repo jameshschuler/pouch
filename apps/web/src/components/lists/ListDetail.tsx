@@ -7,6 +7,7 @@ import { ItemList } from "#/components/items/ItemList";
 import { buttonVariants } from "#/components/ui/button";
 import { DeleteListButton } from "./DeleteListButton";
 import { ListGate } from "./ListGate";
+import { ShareButton } from "./ShareButton";
 
 export function ListDetail({ slug }: { slug: string }) {
 	return (
@@ -23,17 +24,18 @@ export function ListDetail({ slug }: { slug: string }) {
 						<ChevronLeftIcon data-icon="inline-start" />
 						Your lists
 					</Link>
-					<div className="flex min-w-0 items-center justify-between gap-3">
-						<h1 className="min-w-0 truncate text-lg font-semibold">
+					<div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+						<h1 className="min-w-0 flex-1 basis-48 truncate text-lg font-semibold">
 							{list.title}
 						</h1>
-						<div className="flex shrink-0 items-center gap-2">
+						<div className="flex flex-wrap items-center gap-2">
 							<AddItemDialog list={list} />
+							<ShareButton slug={list.shareSlug} />
 							<EditLinkDialog editToken={list.editToken} />
 							<DeleteListButton list={list} />
 						</div>
 					</div>
-					<ItemList list={list} />
+					<ItemList items={list.items} editableSlug={list.shareSlug} />
 				</section>
 			)}
 		</ListGate>

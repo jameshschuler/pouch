@@ -8,10 +8,10 @@ import { RemoveItemButton } from "./RemoveItemButton";
 
 interface ItemCardProps {
 	item: Item;
-	slug: string;
+	editableSlug?: string;
 }
 
-export function ItemCard({ item, slug }: ItemCardProps) {
+export function ItemCard({ item, editableSlug }: ItemCardProps) {
 	return (
 		<li className="flex min-w-0 gap-3 rounded-lg border border-border p-3">
 			{item.source === "openlibrary" && (
@@ -42,7 +42,7 @@ export function ItemCard({ item, slug }: ItemCardProps) {
 					</p>
 				)}
 			</div>
-			<RemoveItemButton item={item} slug={slug} />
+			{editableSlug && <RemoveItemButton item={item} slug={editableSlug} />}
 		</li>
 	);
 }

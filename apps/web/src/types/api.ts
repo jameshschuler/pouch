@@ -13,6 +13,12 @@ export interface List extends ListFields {
 	items: Item[];
 }
 
+export interface SharedList {
+	title: string;
+	type: ListType;
+	items: Item[];
+}
+
 export interface Item {
 	id: string;
 	source: "manual" | "openlibrary";

@@ -20,6 +20,7 @@ type ListStore interface {
 	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
 	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
 	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.List, error)
+	GetSharedList(ctx context.Context, shareSlug string) (db.List, error)
 	JoinListByEditToken(ctx context.Context, arg db.JoinListByEditTokenParams) (string, error)
 	DeleteListForMember(ctx context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error)
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
@@ -45,15 +46,19 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 	router.Get("/health", health)
 
 	router.Route("/api/v1", func(r chi.Router) {
-		r.Use(authenticator.Middleware)
-		r.Get("/me", getMe)
-		r.Get("/lists", handle(s.listLists))
-		r.Post("/lists", handle(s.createList))
-		r.Get("/lists/{slug}", handle(s.getList))
-		r.Delete("/lists/{slug}", handle(s.deleteList))
-		r.Post("/lists/{slug}/items", handle(s.createItem))
-		r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
-		r.Post("/edit-links/open", handle(s.openEditLink))
+		r.Get("/shared-lists/{slug}", handle(s.getSharedList))
+
+		r.Group(func(r chi.Router) {
+			r.Use(authenticator.Middleware)
+			r.Get("/me", getMe)
+			r.Get("/lists", handle(s.listLists))
+			r.Post("/lists", handle(s.createList))
+			r.Get("/lists/{slug}", handle(s.getList))
+			r.Delete("/lists/{slug}", handle(s.deleteList))
+			r.Post("/lists/{slug}/items", handle(s.createItem))
+			r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
+			r.Post("/edit-links/open", handle(s.openEditLink))
+		})
 	})
 
 	return router
