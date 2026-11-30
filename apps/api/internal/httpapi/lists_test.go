@@ -41,6 +41,7 @@ type fakeQueries struct {
 	createErr  error
 	deleteItem db.DeleteItemForMemberParams
 	deleteList db.DeleteListForMemberParams
+	boughtArgs *db.SetItemBoughtParams
 	err        error
 }
 
@@ -100,6 +101,18 @@ func (f *fakeQueries) CreateItem(_ context.Context, arg db.CreateItemParams) (db
 		return db.Item{}, f.createErr
 	}
 	return db.Item{ID: itemID, ListID: arg.ListID, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
+}
+
+func (f *fakeQueries) SetItemBought(_ context.Context, arg db.SetItemBoughtParams) (db.Item, error) {
+	f.boughtArgs = &arg
+	if f.err != nil {
+		return db.Item{}, f.err
+	}
+	item := db.Item{ID: arg.ID, Source: db.ItemSourceManual, Title: "Wooden stacking rings", Authors: []string{}, CreatedAt: createdAt}
+	if arg.Bought {
+		item.BoughtAt = &createdAt
+	}
+	return item, nil
 }
 
 func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error) {

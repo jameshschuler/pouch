@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import type { Item } from "#/types/api";
 import {
 	formatItemCount,
 	isListType,
 	isWebLink,
 	linkHost,
 	nameFromLink,
+	splitBought,
 } from "./lists";
 
 describe("formatItemCount", () => {
@@ -82,5 +84,37 @@ describe("nameFromLink", () => {
 		["https://example.com/bad%E0%A4%A", ""],
 	])("reads %s as %j", (link, name) => {
 		expect(nameFromLink(link)).toBe(name);
+	});
+});
+
+describe("splitBought", () => {
+	const item = (id: string, boughtAt: string | null): Item => ({
+		id,
+		source: "manual",
+		workId: null,
+		title: id,
+		authors: [],
+		publishedYear: null,
+		imageUrl: null,
+		url: null,
+		notes: null,
+		boughtAt,
+		createdAt: "2026-11-28T09:30:00Z",
+	});
+
+	it("keeps the order within each group", () => {
+		const { toBuy, bought } = splitBought([
+			item("rings", null),
+			item("rattle", "2026-11-29T10:00:00Z"),
+			item("blocks", null),
+			item("towel", "2026-11-29T11:00:00Z"),
+		]);
+
+		expect(toBuy.map((i) => i.id)).toEqual(["rings", "blocks"]);
+		expect(bought.map((i) => i.id)).toEqual(["rattle", "towel"]);
+	});
+
+	it("handles an empty list", () => {
+		expect(splitBought([])).toEqual({ toBuy: [], bought: [] });
 	});
 });

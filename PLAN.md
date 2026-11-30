@@ -64,7 +64,7 @@ Each list has its own share link. It uses a random slug (for example `pouch.app/
 - Other givers always see that an item is already bought, so nobody buys it twice.
 - The recipient never sees purchases unless the buyer chose to tell them. Other members can see them (for example, the other parent on the baby's list).
 
-This rule touches most of the API, so build it in from the start.
+The MVP leaves this out on purpose (see "MVP: books"). When it comes back, it replaces the simple bought mark with `claim` rows.
 
 - A giver can undo their claim. The item becomes available again and the budget goes back up.
 - **Quantity:** an item can ask for more than one (for example, diapers ×10). Several claims can add up to the quantity.
@@ -158,7 +158,7 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
 - **Screens:**
   - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
-  - **List** (`/lists/:slug`): the title and the items. Full width, so book covers can sit in a grid on a desktop. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access.
+  - **List** (`/lists/:slug`): the title and the items, in one column on every screen. Bought items sit in their own "Bought" section at the bottom. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access.
   - **Share page** (`/l/:slug`): the read-only list for givers. Anyone with the link can open it without signing in. It's rendered on the server, so chat apps show the title, item count and the newest item's picture in their link preview. The list page's Share button copies this link.
 - **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
 - **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
@@ -173,13 +173,14 @@ The real use is managing my baby's books. Keep everything as simple as that need
 - **Search Open Library** to add a book with its title, author, cover and ISBN. Manual entry for books it doesn't have.
   - The web app calls Open Library directly. No Go endpoint, no caching.
   - Save the work (the book), not a specific edition. Show an ISBN when there is one. The same work can't be added to a list twice.
-- **Book wishlist:** givers mark books as bought, with the surprise rule.
+- **Bought mark:** anyone with the share link can mark an item as bought, or undo it. It's one `bought_at` time on the item. Everyone sees it, the owner too, and bought items move to a "Bought" section at the bottom.
 - **Where to buy:** no store links. Givers buy wherever they like, using the title, author and ISBN shown.
 - **No prices for books.** Budgets don't apply to book lists.
 - No accounts needed, as with the rest of the app.
 - **Not in the MVP, on purpose:**
-  - Members can't undo bad claims, because members come in phase 3. The claim rate limit is the only protection.
-  - Removing a bought book hides it but doesn't tell the buyer, because notifications come in phase 3.
+  - The surprise rule. The owner sees what's been bought.
+  - Claim rate limits. Anyone with the share link can mark or undo any item, so a troll could mess up a list. Sharing the wrong link is low risk for now.
+  - Hiding bought items when they're removed. Removing an item deletes it, bought or not.
 
 ## MVP pull requests
 
@@ -196,12 +197,12 @@ Small PRs, each one working end to end and under a few hundred lines.
 8. **List types:** pick Books or Anything in a "New list" dialog.
 9. **Add and remove items:** books from search, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
 10. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
-11. **Claims:** mark an item as bought, undo it, the surprise rule and the rate limit.
+11. **Bought mark:** mark an item as bought and undo it, from the share page.
 
 ## Phases
 
-1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, book wishlists, share link, givers claim books, the surprise rule.
-2. **Gift lists for anything:** add an item from a URL or by hand, previews and prices, quantity, budgets, group gifts.
+1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, list types, share link, givers mark items as bought.
+2. **Gift lists for anything:** link previews and prices, quantity, budgets, group gifts, claims with the surprise rule, and a claim rate limit.
 3. **Sharing:** members and roles with invite links, signing up from an anonymous session, recipients and shipping addresses, notifications, event dates.
 4. **AI:** adding items from free text, MCP server.
 

@@ -1,4 +1,4 @@
-import type { ListType } from "#/types/api";
+import type { Item, ListType } from "#/types/api";
 
 export function formatItemCount(count: number): string {
 	return count === 1 ? "1 item" : `${count} items`;
@@ -60,4 +60,11 @@ function looksLikeName(words: string[]): boolean {
 		named.length >= 2 &&
 		named.some((word) => word.replace(/\P{L}/gu, "").length >= minWordLetters)
 	);
+}
+
+export function splitBought(items: Item[]): { toBuy: Item[]; bought: Item[] } {
+	return {
+		toBuy: items.filter((item) => item.boughtAt === null),
+		bought: items.filter((item) => item.boughtAt !== null),
+	};
 }

@@ -14,7 +14,7 @@ import (
 const createItem = `-- name: CreateItem :one
 insert into pouch.items (list_id, source, external_id, title, authors, published_year, image_url, url, notes)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url
+returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at
 `
 
 type CreateItemParams struct {
@@ -56,6 +56,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.Authors,
 		&i.PublishedYear,
 		&i.URL,
+		&i.BoughtAt,
 	)
 	return i, err
 }
@@ -82,9 +83,9 @@ func (q *Queries) DeleteItemForMember(ctx context.Context, arg DeleteItemForMemb
 }
 
 const listItemsForList = `-- name: ListItemsForList :many
-select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url from pouch.items
+select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at from pouch.items
 where list_id = $1 and hidden_at is null
-order by created_at desc, id desc
+order by bought_at is not null, created_at desc, id desc
 `
 
 func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Item, error) {
@@ -110,6 +111,7 @@ func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Ite
 			&i.Authors,
 			&i.PublishedYear,
 			&i.URL,
+			&i.BoughtAt,
 		); err != nil {
 			return nil, err
 		}
@@ -119,4 +121,40 @@ func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Ite
 		return nil, err
 	}
 	return items, nil
+}
+
+const setItemBought = `-- name: SetItemBought :one
+update pouch.items i
+set bought_at = case when $1::boolean then coalesce(i.bought_at, now()) end
+from pouch.lists l
+where i.id = $2 and i.hidden_at is null and l.id = i.list_id and l.share_slug = $3
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at
+`
+
+type SetItemBoughtParams struct {
+	Bought    bool      `json:"bought"`
+	ID        uuid.UUID `json:"id"`
+	ShareSlug string    `json:"shareSlug"`
+}
+
+func (q *Queries) SetItemBought(ctx context.Context, arg SetItemBoughtParams) (Item, error) {
+	row := q.db.QueryRow(ctx, setItemBought, arg.Bought, arg.ID, arg.ShareSlug)
+	var i Item
+	err := row.Scan(
+		&i.ID,
+		&i.ListID,
+		&i.Source,
+		&i.ExternalID,
+		&i.Title,
+		&i.ImageURL,
+		&i.Notes,
+		&i.HiddenAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Authors,
+		&i.PublishedYear,
+		&i.URL,
+		&i.BoughtAt,
+	)
+	return i, err
 }

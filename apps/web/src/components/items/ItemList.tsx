@@ -1,26 +1,35 @@
 import { Notice } from "#/components/shared/Notice";
-import type { Item } from "#/types/api";
-import { ItemCard } from "./ItemCard";
+import { splitBought } from "#/lib/lists";
+import type { Item, ItemView } from "#/types/api";
+import { ItemCards } from "./ItemCards";
 
 interface ItemListProps {
 	items: Item[];
-	editableSlug?: string;
+	slug: string;
+	view: ItemView;
 }
 
-export function ItemList({ items, editableSlug }: ItemListProps) {
+export function ItemList({ items, slug, view }: ItemListProps) {
 	if (items.length === 0) {
 		return (
 			<Notice
 				title="No items yet"
-				description={editableSlug ? "Add your first item." : undefined}
+				description={view === "owner" ? "Add your first item." : undefined}
 			/>
 		);
 	}
+	const { toBuy, bought } = splitBought(items);
 	return (
-		<ul aria-label="Items" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			{items.map((item) => (
-				<ItemCard key={item.id} item={item} editableSlug={editableSlug} />
-			))}
-		</ul>
+		<div className="flex flex-col gap-6">
+			{toBuy.length > 0 && (
+				<ItemCards label="Items" items={toBuy} slug={slug} view={view} />
+			)}
+			{bought.length > 0 && (
+				<section className="flex flex-col gap-3">
+					<h2 className="text-sm font-medium text-muted-foreground">Bought</h2>
+					<ItemCards label="Bought" items={bought} slug={slug} view={view} />
+				</section>
+			)}
+		</div>
 	);
 }

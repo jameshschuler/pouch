@@ -128,6 +128,7 @@ type Item struct {
 	Authors       []string   `json:"authors"`
 	PublishedYear *int32     `json:"publishedYear"`
 	URL           *string    `json:"url"`
+	BoughtAt      *time.Time `json:"boughtAt"`
 }
 
 type List struct {

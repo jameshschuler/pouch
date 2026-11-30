@@ -77,3 +77,69 @@ func TestOtherRoutesStillNeedSignIn(t *testing.T) {
 		}
 	}
 }
+
+func boughtURL(base string) string {
+	return base + "/api/v1/shared-lists/" + shareSlug + "/items/" + itemID.String() + "/bought"
+}
+
+func TestMarkBoughtWithoutSigningIn(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		wantBought bool
+		wantField  string
+	}{
+		{"mark bought", http.MethodPut, true, `"boughtAt":"2026-11-28T09:30:00Z"`},
+		{"undo", http.MethodDelete, false, `"boughtAt":null`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{}
+			srv := httptest.NewServer(NewHandler(queries, rejectingAuthenticator{}, []string{allowedOrigin}))
+			t.Cleanup(srv.Close)
+
+			status, body := do(t, tt.method, boughtURL(srv.URL), "")
+
+			if status != http.StatusOK {
+				t.Fatalf("status = %d, want %d without signing in (body %s)", status, http.StatusOK, body)
+			}
+			if *queries.boughtArgs != (db.SetItemBoughtParams{Bought: tt.wantBought, ID: itemID, ShareSlug: shareSlug}) {
+				t.Errorf("params = %+v", *queries.boughtArgs)
+			}
+			if !strings.Contains(body, tt.wantField) {
+				t.Errorf("body = %s, want %s", body, tt.wantField)
+			}
+		})
+	}
+}
+
+func TestMarkBoughtErrors(t *testing.T) {
+	tests := []struct {
+		name       string
+		path       string
+		err        error
+		wantStatus int
+		wantBody   string
+	}{
+		{"item not on this list", "", pgx.ErrNoRows, http.StatusNotFound, `{"error":"item not found"}`},
+		{"item id isn't a uuid", "/api/v1/shared-lists/" + shareSlug + "/items/rings/bought", nil, http.StatusNotFound, `{"error":"item not found"}`},
+		{"database error", "", errors.New("connection refused"), http.StatusInternalServerError, `{"error":"internal server error"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestServerWith(t, &fakeQueries{err: tt.err})
+			url := boughtURL(srv.URL)
+			if tt.path != "" {
+				url = srv.URL + tt.path
+			}
+
+			status, body := do(t, http.MethodPut, url, "")
+
+			if status != tt.wantStatus || body != tt.wantBody {
+				t.Errorf("got %d %s, want %d %s", status, body, tt.wantStatus, tt.wantBody)
+			}
+		})
+	}
+}

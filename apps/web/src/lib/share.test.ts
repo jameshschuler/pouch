@@ -12,6 +12,7 @@ const item: Item = {
 	imageUrl: null,
 	url: null,
 	notes: null,
+	boughtAt: null,
 	createdAt: "2026-11-28T09:30:00Z",
 };
 
