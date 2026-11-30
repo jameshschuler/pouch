@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { formatBookCount } from "./lists";
+import { formatItemCount } from "./lists";
 
-describe("formatBookCount", () => {
+describe("formatItemCount", () => {
 	it.each([
-		[0, "0 books"],
-		[1, "1 book"],
-		[2, "2 books"],
-		[120, "120 books"],
+		[0, "0 items"],
+		[1, "1 item"],
+		[2, "2 items"],
+		[120, "120 items"],
 	])("formats %i as %s", (count, text) => {
-		expect(formatBookCount(count)).toBe(text);
+		expect(formatItemCount(count)).toBe(text);
 	});
 });
