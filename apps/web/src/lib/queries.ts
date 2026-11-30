@@ -1,7 +1,8 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { List, ListSummary } from "#/types/api";
 import { api } from "./api";
-import { searchBooks, searchStaleMs } from "./openlibrary";
+import { shouldRetry } from "./http-errors";
+import { SearchTimeoutError, searchBooks, searchStaleMs } from "./openlibrary";
 
 export const listsQuery = queryOptions({
 	queryKey: ["lists"],
@@ -20,4 +21,7 @@ export const bookSearchQuery = (query: string) =>
 		queryFn: ({ signal }) => searchBooks(query, signal),
 		placeholderData: keepPreviousData,
 		staleTime: searchStaleMs,
+		retry: (failureCount, error) =>
+			!(error instanceof SearchTimeoutError) &&
+			shouldRetry(failureCount, error),
 	});

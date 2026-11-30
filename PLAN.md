@@ -210,6 +210,9 @@ Small PRs, each one working end to end and under a few hundred lines.
   - The browser's built-in barcode reader (`BarcodeDetector`) isn't in Safari on iPhone, so this needs a small scanning library as a fallback.
   - Typing the ISBN by hand is the fallback when the camera can't read it.
 
+- **Cache Open Library searches.** Open Library often takes 2 to 5 seconds to answer a search, and sometimes much longer. Searching through the Go API with a shared cache would make repeat searches instant for everyone. The browser already keeps results for 5 minutes, but only for that one user.
+  - This changes the decision that the web app calls Open Library directly.
+
 - **Manage links.** A screen where owners see their invite and edit links and replace a leaked one with a new one. Low priority, since sharing the wrong link is low risk for now.
 
 ## Decided
