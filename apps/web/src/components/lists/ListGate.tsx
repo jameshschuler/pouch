@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorState } from "#/components/shared/ErrorState";
 import { NotFound } from "#/components/shared/NotFound";
 import { Skeleton } from "#/components/ui/skeleton";
-import { ApiError } from "#/lib/api";
+import { ApiError } from "#/lib/http-errors";
 import { listQuery } from "#/lib/queries";
 import type { List } from "#/types/api";
 

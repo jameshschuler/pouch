@@ -2,8 +2,8 @@ import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { EditLinkError } from "#/components/edit-links/EditLinkError";
 import { EditLinkNotFound } from "#/components/edit-links/EditLinkNotFound";
 import { EditLinkPending } from "#/components/edit-links/EditLinkPending";
-import { ApiError } from "#/lib/api";
 import { markEditLinkSaved, openEditLink } from "#/lib/edit-links";
+import { ApiError } from "#/lib/http-errors";
 import { listsQuery } from "#/lib/queries";
 
 export const Route = createFileRoute("/edit/$token")({

@@ -1,5 +1,5 @@
 import type { BookSearchResult } from "#/types/books";
-import { ApiError } from "./api";
+import { ApiError } from "./http-errors";
 
 const searchUrl = "https://openlibrary.org/search.json";
 const searchFields = "key,title,author_name,cover_i,first_publish_year";
