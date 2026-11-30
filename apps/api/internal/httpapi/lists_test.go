@@ -46,7 +46,7 @@ func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db
 	if f.err != nil {
 		return db.CreateListRow{}, f.err
 	}
-	return db.CreateListRow{ID: listID, Title: arg.Title, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken}, nil
+	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken}, nil
 }
 
 func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error) {
@@ -59,7 +59,7 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: arg.ID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, nil
+	return db.List{ID: arg.ID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, nil
 }
 
 func (f *fakeQueries) JoinListByEditToken(_ context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error) {
@@ -92,13 +92,16 @@ func TestCreateList(t *testing.T) {
 	queries := &fakeQueries{}
 	srv := newTestServerWith(t, queries)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"  Baby's wishlist  "}`)
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"  Baby's wishlist  ","type":"anything"}`)
 
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
 	}
 	if queries.created.UserID != testUser.ID {
 		t.Errorf("owner = %s, want %s", queries.created.UserID, testUser.ID)
+	}
+	if queries.created.Type != db.ListTypeAnything {
+		t.Errorf("type = %q, want anything", queries.created.Type)
 	}
 	if queries.created.Title != "Baby's wishlist" {
 		t.Errorf("title = %q, want it trimmed", queries.created.Title)
@@ -125,10 +128,12 @@ func TestCreateListRejectsBadInput(t *testing.T) {
 		body    string
 		wantErr string
 	}{
-		{"missing title", `{}`, "title is required"},
-		{"blank title", `{"title":"   "}`, "title is required"},
-		{"title too long", `{"title":"` + strings.Repeat("a", 101) + `"}`, "title must be 100 characters or fewer"},
-		{"unknown field", `{"title":"Bedtime books","kind":"gift"}`, "invalid request body"},
+		{"missing title", `{"type":"books"}`, "title is required"},
+		{"blank title", `{"title":"   ","type":"books"}`, "title is required"},
+		{"missing type", `{"title":"Bedtime books"}`, "type must be books or anything"},
+		{"unknown type", `{"title":"Bedtime books","type":"collection"}`, "type must be books or anything"},
+		{"title too long", `{"title":"` + strings.Repeat("a", 101) + `","type":"books"}`, "title must be 100 characters or fewer"},
+		{"unknown field", `{"title":"Bedtime books","type":"books","kind":"gift"}`, "invalid request body"},
 		{"not json", `title=Bedtime+books`, "invalid request body"},
 		{"trailing data", `{"title":"Bedtime books"}{"title":"Again"}`, "invalid request body"},
 	}
@@ -184,7 +189,7 @@ func TestCreateListRetriesTakenLinks(t *testing.T) {
 			queries := &fakeQueries{createErrs: tt.errs}
 			srv := newTestServerWith(t, queries)
 
-			status, _ := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"Bedtime books"}`)
+			status, _ := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"Bedtime books","type":"books"}`)
 
 			if status != tt.wantStatus {
 				t.Errorf("status = %d, want %d", status, tt.wantStatus)
@@ -203,7 +208,7 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 	srv := newTestServerWith(t, &fakeQueries{})
 	title := strings.Repeat("é", 100)
 
-	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"`+title+`"}`)
+	status, body := do(t, http.MethodPost, srv.URL+"/api/v1/lists", `{"title":"`+title+`","type":"books"}`)
 
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
@@ -212,7 +217,7 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 
 func TestListLists(t *testing.T) {
 	queries := &fakeQueries{lists: []db.ListListsForMemberRow{
-		{List: db.List{ID: listID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, ItemCount: 12},
+		{List: db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, ItemCount: 12},
 	}}
 	srv := newTestServerWith(t, queries)
 
@@ -224,7 +229,7 @@ func TestListLists(t *testing.T) {
 	if queries.listsUser != testUser.ID {
 		t.Errorf("user = %s, want %s", queries.listsUser, testUser.ID)
 	}
-	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
+	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
@@ -252,7 +257,7 @@ func TestGetList(t *testing.T) {
 	if queries.getParams != (db.GetListForMemberParams{ID: listID, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `"}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `"}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}

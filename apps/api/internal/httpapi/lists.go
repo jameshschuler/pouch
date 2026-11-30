@@ -21,10 +21,11 @@ import (
 const maxTitleLength = 100
 
 type listResponse struct {
-	ID        uuid.UUID `json:"id"`
-	Title     string    `json:"title"`
-	ShareSlug string    `json:"shareSlug"`
-	CreatedAt time.Time `json:"createdAt"`
+	ID        uuid.UUID   `json:"id"`
+	Title     string      `json:"title"`
+	Type      db.ListType `json:"type"`
+	ShareSlug string      `json:"shareSlug"`
+	CreatedAt time.Time   `json:"createdAt"`
 }
 
 type listSummaryResponse struct {
@@ -38,7 +39,7 @@ type listDetailResponse struct {
 }
 
 func newListResponse(list db.List) listResponse {
-	return listResponse{ID: list.ID, Title: list.Title, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
+	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
 }
 
 func newListDetailResponse(list db.List) listDetailResponse {
@@ -60,7 +61,8 @@ func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Title string `json:"title"`
+		Title string      `json:"title"`
+		Type  db.ListType `json:"type"`
 	}
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
@@ -72,8 +74,11 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	if utf8.RuneCountInString(title) > maxTitleLength {
 		return badRequest("title must be 100 characters or fewer")
 	}
+	if !body.Type.Valid() {
+		return badRequest("type must be books or anything")
+	}
 
-	params := db.CreateListParams{UserID: auth.FromContext(r.Context()).ID, Title: title}
+	params := db.CreateListParams{UserID: auth.FromContext(r.Context()).ID, Title: title, Type: body.Type}
 	list, err := s.createListWithUniqueLinks(r.Context(), params)
 	if err != nil {
 		return fmt.Errorf("create list: %w", err)

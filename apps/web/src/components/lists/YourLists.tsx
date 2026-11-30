@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
 import { ErrorState } from "#/components/shared/ErrorState";
-import { buttonVariants } from "#/components/ui/button";
+import { Button } from "#/components/ui/button";
 import { listsQuery } from "#/lib/queries";
 import { ListCard } from "./ListCard";
 import { ListCardsSkeleton } from "./ListCardsSkeleton";
 import { ListsEmptyState } from "./ListsEmptyState";
+import { NewListDialog } from "./NewListDialog";
 
 export function YourLists() {
 	const { data: lists, error, isPending, refetch } = useQuery(listsQuery);
@@ -16,10 +16,14 @@ export function YourLists() {
 			<div className="flex items-center justify-between gap-3">
 				<h1 className="text-lg font-semibold">Your lists</h1>
 				{lists && lists.length > 0 && (
-					<Link to="/lists/new" className={buttonVariants({ size: "sm" })}>
-						<Plus data-icon="inline-start" />
-						New list
-					</Link>
+					<NewListDialog
+						trigger={
+							<Button size="sm">
+								<Plus data-icon="inline-start" />
+								New list
+							</Button>
+						}
+					/>
 				)}
 			</div>
 			{lists ? (

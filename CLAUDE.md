@@ -23,7 +23,7 @@
 - **Fix the design, don't work around it.** When a change doesn't fit the current structure, reshape the structure instead of bolting on a special case, flag, or duplicate path. If the cleanup is large or unrelated, raise it and do it as a separate change rather than skipping it silently.
 - **Deep modules, simple interfaces.** A module should hide real complexity behind a small, obvious API. Avoid shallow layers that just pass calls through, and pull complexity down into the module so its callers stay simple.
 - **Put boundaries where change happens.** Keep code that changes together in one place, and keep domain rules out of UI components and HTTP handlers so they can evolve on their own.
-- **Name things after the domain.** Use the words the product uses (list, book, giver, claim, share link, edit link) so the code reads like the problem it solves, and use one name per concept everywhere. Every list is a wishlist; there are no bookshelves or collections. [PLAN.md](PLAN.md) defines them.
+- **Name things after the domain.** Use the words the product uses (list, list type, item, book, giver, claim, share link, edit link) so the code reads like the problem it solves, and use one name per concept everywhere. Every list is a wishlist; there are no bookshelves or collections. A list's type (books or anything) only decides how items are added. [PLAN.md](PLAN.md) defines them.
 - **Make trade-offs visible.** When you knowingly take a shortcut, say so in the PR description with what it costs and when to revisit it. Don't leave hidden debt.
 - **Strategic isn't speculative.** Design for the change you can see coming, not every change you can imagine. KISS and YAGNI still apply: a clean, simple design is the long-term one.
 

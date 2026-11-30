@@ -1,6 +1,9 @@
+export type ListType = "books" | "anything";
+
 interface ListFields {
 	id: string;
 	title: string;
+	type: ListType;
 	shareSlug: string;
 	createdAt: string;
 }

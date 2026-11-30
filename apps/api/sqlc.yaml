@@ -14,6 +14,7 @@ sql:
         json_tags_case_style: camel
         emit_pointers_for_null_types: true
         emit_empty_slices: true
+        emit_enum_valid_method: true
         overrides:
           - db_type: uuid
             go_type: github.com/google/uuid.UUID
@@ -35,6 +36,9 @@ sql:
           pouch_list: List
           pouch_item: Item
           pouch_list_member: ListMember
+          pouch_list_type: ListType
+          pouch_list_type_books: ListTypeBooks
+          pouch_list_type_anything: ListTypeAnything
           pouch_item_source: ItemSource
           pouch_item_source_manual: ItemSourceManual
           pouch_item_source_openlibrary: ItemSourceOpenLibrary

@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { formatItemCount } from "#/lib/lists";
 import type { ListSummary } from "#/types/api";
+import { listTypes } from "./list-types";
 
 export function ListCard({ list }: { list: ListSummary }) {
 	return (
@@ -12,7 +13,7 @@ export function ListCard({ list }: { list: ListSummary }) {
 			>
 				<span className="truncate text-sm font-medium">{list.title}</span>
 				<span className="text-xs text-muted-foreground tabular-nums">
-					{formatItemCount(list.itemCount)}
+					{listTypes[list.type].label} · {formatItemCount(list.itemCount)}
 				</span>
 			</Link>
 		</li>

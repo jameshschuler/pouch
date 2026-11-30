@@ -32,11 +32,17 @@ Only these need an account:
 - **Private profiles:** invite-only means inviting a known account.
 - **Getting back in without the edit link:** for example, on a new phone.
 
-## One kind of list
+## List types
 
 Every list is a wishlist: things someone wants, which people with the share link can buy. There are no separate bookshelves, collections or link buckets.
 
-- The first version had a `kind` (gift or collection). It was dropped in migration `00002_drop_list_kind.sql`.
+Each list also has a type, picked when it's made. The type decides how items get added:
+
+- **Books:** search Open Library. Items come with their cover, author and ISBN.
+- **Anything:** add things by hand, with a name, an optional link and a note.
+
+Notes:
+- The first version had a `kind` (gift or collection), which was about the list's purpose. It was dropped in migration `00002_drop_list_kind.sql`. The type is about what goes in the list, not why.
 - If "books we already have" is ever needed, it fits better as a state on an item (for example "got it") than as a second kind of list.
 
 ## Sharing
@@ -149,9 +155,9 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Width.** Full width on a phone. On a desktop the content area is up to 1024px (`max-w-5xl`), and the header lines up with it.
 - **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
 - **Screens:**
-  - **Your lists** (`/`): one card per list with its title and book count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
-  - **New list** (`/lists/new`): a full page form, not a popup. Popups are cramped on phones and awkward in an installed app. The form stays narrow (448px) on a desktop.
-  - **List** (`/lists/:id`): the title and the books. Full width, so book covers can sit in a grid on a desktop.
+  - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
+  - **List** (`/lists/:id`): the title and the items. Full width, so book covers can sit in a grid on a desktop.
+- **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
 - **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
 - **PWA later**, as its own PR: web manifest, icons, Apple meta tags, and an offline fallback page.
 
@@ -183,10 +189,11 @@ Small PRs, each one working end to end and under a few hundred lines.
 4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
 5. **Create a list:** create a list, and see your lists.
 6. **Edit link:** the private edit link and the "Save this to get back in" screen.
-7. **Book search:** Open Library search box in the web app.
-8. **Add and remove books:** from search or by hand. A book that's already bought is hidden, not deleted.
-9. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
-10. **Claims:** mark a book as bought, undo it, the surprise rule and the rate limit.
+7. **Book search:** Open Library search in an "Add item" dialog.
+8. **List types:** pick Books or Anything in a "New list" dialog.
+9. **Add and remove items:** books from search, anything else by hand. An item that's already bought is hidden, not deleted.
+10. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
+11. **Claims:** mark an item as bought, undo it, the surprise rule and the rate limit.
 
 ## Phases
 
@@ -208,6 +215,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 ## Decided
 
 - Every list is a wishlist. No bookshelves or collections.
+- Each list has a type: Books (Open Library) or Anything (by hand).
 - Login is Google and email code. No passwords.
 - Accounts are never required until a feature can't work without one.
 - Each list has one currency.

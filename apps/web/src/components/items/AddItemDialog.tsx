@@ -1,9 +1,9 @@
 import { PlusIcon } from "lucide-react";
 import { BookSearch } from "#/components/books/BookSearch";
+import { SheetDialogContent } from "#/components/shared/SheetDialogContent";
 import { Button } from "#/components/ui/button";
 import {
 	Dialog,
-	DialogContent,
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
@@ -17,7 +17,7 @@ export function AddItemDialog({ listTitle }: { listTitle: string }) {
 				<PlusIcon data-icon="inline-start" />
 				Add item
 			</DialogTrigger>
-			<DialogContent className="inset-0 flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col rounded-none pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:inset-auto sm:top-1/2 sm:left-1/2 sm:h-[min(40rem,85dvh)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:pb-4">
+			<SheetDialogContent className="sm:h-[min(40rem,85dvh)]">
 				<DialogHeader className="min-w-0 pr-8">
 					<DialogTitle className="truncate leading-normal">
 						Add to {listTitle}
@@ -27,7 +27,7 @@ export function AddItemDialog({ listTitle }: { listTitle: string }) {
 					</DialogDescription>
 				</DialogHeader>
 				<BookSearch />
-			</DialogContent>
+			</SheetDialogContent>
 		</Dialog>
 	);
 }
