@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { coverUrl, isSearchable, searchBooks } from "./openlibrary";
+import {
+	coverUrl,
+	isSearchable,
+	SearchTimeoutError,
+	searchBooks,
+} from "./openlibrary";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -27,7 +32,8 @@ describe("searchBooks", () => {
 			"key,title,author_name,cover_i,first_publish_year",
 		);
 		expect(params.get("limit")).toBe("20");
-		expect(init?.signal).toBe(controller.signal);
+		controller.abort();
+		expect(init?.signal?.aborted).toBe(true);
 	});
 
 	it("turns works into search results", async () => {
@@ -71,6 +77,56 @@ describe("searchBooks", () => {
 			status: 503,
 			message: "Open Library search failed (503)",
 		});
+	});
+});
+
+describe("searchBooks timeout", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	function hangUntilAborted() {
+		fetchMock.mockImplementation(
+			(_url, init) =>
+				new Promise((_resolve, reject) => {
+					init?.signal?.addEventListener("abort", () =>
+						reject(new DOMException("aborted", "AbortError")),
+					);
+				}),
+		);
+	}
+
+	it("gives up after 10 seconds", async () => {
+		vi.useFakeTimers();
+		hangUntilAborted();
+
+		const search = searchBooks("gruffalo");
+		const settled = expect(search).rejects.toBeInstanceOf(SearchTimeoutError);
+		await vi.advanceTimersByTimeAsync(9_999);
+		expect(vi.getTimerCount()).toBe(1);
+		await vi.advanceTimersByTimeAsync(1);
+
+		await settled;
+		await expect(search).rejects.toThrow("it took longer than 10 seconds");
+	});
+
+	it("stops when the caller cancels, without calling it a timeout", async () => {
+		hangUntilAborted();
+		const controller = new AbortController();
+
+		const search = searchBooks("gruffalo", controller.signal);
+		controller.abort();
+
+		await expect(search).rejects.toMatchObject({ name: "AbortError" });
+	});
+
+	it("clears its timer once Open Library answers", async () => {
+		vi.useFakeTimers();
+		fetchMock.mockResolvedValue(Response.json({ docs: [] }));
+
+		await searchBooks("gruffalo");
+
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });
 

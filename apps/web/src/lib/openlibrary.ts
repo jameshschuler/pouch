@@ -7,6 +7,13 @@ const searchLimit = 20;
 const minSearchLength = 2;
 // Search results barely change, so reopening the dialog or refocusing the tab doesn't search again.
 export const searchStaleMs = 5 * 60 * 1000;
+const searchTimeoutMs = 10_000;
+
+export class SearchTimeoutError extends Error {
+	constructor() {
+		super(`it took longer than ${searchTimeoutMs / 1000} seconds`);
+	}
+}
 
 interface SearchDoc {
 	key: string;
@@ -25,15 +32,33 @@ export async function searchBooks(
 		fields: searchFields,
 		limit: String(searchLimit),
 	});
-	const response = await fetch(`${searchUrl}?${params}`, { signal });
-	if (!response.ok) {
-		throw new ApiError(
-			response.status,
-			`Open Library search failed (${response.status})`,
-		);
+	const controller = new AbortController();
+	let timedOut = false;
+	const timer = setTimeout(() => {
+		timedOut = true;
+		controller.abort();
+	}, searchTimeoutMs);
+	signal?.addEventListener("abort", () => controller.abort(signal.reason), {
+		once: true,
+	});
+
+	try {
+		const response = await fetch(`${searchUrl}?${params}`, {
+			signal: controller.signal,
+		});
+		if (!response.ok) {
+			throw new ApiError(
+				response.status,
+				`Open Library search failed (${response.status})`,
+			);
+		}
+		const body: { docs: SearchDoc[] } = await response.json();
+		return body.docs.map(toSearchResult);
+	} catch (error) {
+		throw timedOut ? new SearchTimeoutError() : error;
+	} finally {
+		clearTimeout(timer);
 	}
-	const body: { docs: SearchDoc[] } = await response.json();
-	return body.docs.map(toSearchResult);
 }
 
 export function isSearchable(query: string): boolean {
