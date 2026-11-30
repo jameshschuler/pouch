@@ -32,12 +32,21 @@ type listSummaryResponse struct {
 	ItemCount int64 `json:"itemCount"`
 }
 
+type listDetailResponse struct {
+	listResponse
+	EditToken string `json:"editToken"`
+}
+
 func newListResponse(list db.List) listResponse {
 	return listResponse{ID: list.ID, Title: list.Title, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
 }
 
+func newListDetailResponse(list db.List) listDetailResponse {
+	return listDetailResponse{listResponse: newListResponse(list), EditToken: list.EditToken}
+}
+
 func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
-	rows, err := s.lists.ListListsForOwner(r.Context(), auth.FromContext(r.Context()).ID)
+	rows, err := s.lists.ListListsForMember(r.Context(), auth.FromContext(r.Context()).ID)
 	if err != nil {
 		return fmt.Errorf("list lists: %w", err)
 	}
@@ -64,25 +73,26 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 		return badRequest("title must be 100 characters or fewer")
 	}
 
-	params := db.CreateListParams{OwnerID: auth.FromContext(r.Context()).ID, Title: title}
-	list, err := s.createListWithUniqueSlug(r.Context(), params)
+	params := db.CreateListParams{UserID: auth.FromContext(r.Context()).ID, Title: title}
+	list, err := s.createListWithUniqueLinks(r.Context(), params)
 	if err != nil {
 		return fmt.Errorf("create list: %w", err)
 	}
-	httpjson.Write(w, http.StatusCreated, newListResponse(list))
+	httpjson.Write(w, http.StatusCreated, newListDetailResponse(list))
 	return nil
 }
 
-const slugAttempts = 3
+const linkAttempts = 3
 
-func (s *Server) createListWithUniqueSlug(ctx context.Context, params db.CreateListParams) (db.List, error) {
+func (s *Server) createListWithUniqueLinks(ctx context.Context, params db.CreateListParams) (db.List, error) {
 	var err error
-	for range slugAttempts {
+	for range linkAttempts {
 		params.ShareSlug = sharelink.NewSlug()
-		var list db.List
-		list, err = s.lists.CreateList(ctx, params)
-		if !isUniqueViolation(err, "lists_share_slug_key") {
-			return list, err
+		params.EditToken = sharelink.NewEditToken()
+		var row db.CreateListRow
+		row, err = s.lists.CreateList(ctx, params)
+		if !isUniqueViolation(err, "lists_share_slug_key") && !isUniqueViolation(err, "lists_edit_token_key") {
+			return db.List(row), err
 		}
 	}
 	return db.List{}, err
@@ -93,13 +103,13 @@ func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return notFound("list not found")
 	}
-	list, err := s.lists.GetListForOwner(r.Context(), db.GetListForOwnerParams{ID: id, OwnerID: auth.FromContext(r.Context()).ID})
+	list, err := s.lists.GetListForMember(r.Context(), db.GetListForMemberParams{ID: id, UserID: auth.FromContext(r.Context()).ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return notFound("list not found")
 	}
 	if err != nil {
 		return fmt.Errorf("get list: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newListResponse(list))
+	httpjson.Write(w, http.StatusOK, newListDetailResponse(list))
 	return nil
 }

@@ -34,6 +34,7 @@ sql:
         rename:
           pouch_list: List
           pouch_item: Item
+          pouch_list_member: ListMember
           pouch_item_source: ItemSource
           pouch_item_source_manual: ItemSourceManual
           pouch_item_source_openlibrary: ItemSourceOpenLibrary

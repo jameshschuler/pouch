@@ -97,7 +97,8 @@ This rule touches most of the API, so build it in from the start.
 
 ## Data model
 
-- `list` (id, owner_id, title, description, recipient_id, visibility, share_slug, budget, currency, event_date, archived_at, created_at, updated_at)
+- `list` (id, title, description, recipient_id, visibility, share_slug, edit_token, budget, currency, event_date, archived_at, created_at, updated_at)
+  - `edit_token` is the private edit link. Opening it adds the current session as a member.
 - `item` (id, list_id, source, url, title, price, quantity, image_url, notes, metadata, hidden_at, created_at, updated_at)
   - `source` is `url`, `manual` or `openlibrary`.
   - `metadata` is JSON for type-specific details, like a book's author and ISBN.
@@ -105,8 +106,10 @@ This rule touches most of the API, so build it in from the start.
   - `hidden_at` is set when the owner removes an item that has claims.
 - `list_member` (list_id, user_id, role)
   - `user_id` can be an anonymous user.
+  - The MVP has no `role` column: every member is an owner. Roles arrive with invites in phase 3.
 - `list_invite` (token, list_id, role, created_by, created_at, revoked_at)
-  - Invite links for members, and the owner's private edit link. Opening one adds the current session as a member with that role.
+  - Invite links for members. Opening one adds the current session as a member with that role.
+  - Phase 3 can move the edit link here as an `owner` invite, so it can be replaced from the "manage links" screen.
 - `claim` (id, item_id, buyer_id, buyer_name, anonymous, notify_owner, quantity, amount, created_at)
   - Undoing a claim deletes the row.
 - `notification` (id, user_id, list_id, type, payload, read_at, created_at)

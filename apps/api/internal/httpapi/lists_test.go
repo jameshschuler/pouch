@@ -19,43 +19,55 @@ import (
 var (
 	listID    = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
 	createdAt = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
+	editToken = "Ab3x9QkZ"
 )
 
 type fakeQueries struct {
 	created    db.CreateListParams
 	createErrs []error
 	slugs      []string
-	lists      []db.ListListsForOwnerRow
-	listsOwner uuid.UUID
-	getParams  db.GetListForOwnerParams
+	tokens     []string
+	lists      []db.ListListsForMemberRow
+	listsUser  uuid.UUID
+	getParams  db.GetListForMemberParams
+	joinParams db.JoinListByEditTokenParams
 	err        error
 }
 
-func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db.List, error) {
+func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db.CreateListRow, error) {
 	f.created = arg
 	f.slugs = append(f.slugs, arg.ShareSlug)
+	f.tokens = append(f.tokens, arg.EditToken)
 	if len(f.createErrs) > 0 {
 		err := f.createErrs[0]
 		f.createErrs = f.createErrs[1:]
-		return db.List{}, err
+		return db.CreateListRow{}, err
 	}
 	if f.err != nil {
-		return db.List{}, f.err
+		return db.CreateListRow{}, f.err
 	}
-	return db.List{ID: listID, OwnerID: arg.OwnerID, Title: arg.Title, ShareSlug: arg.ShareSlug, CreatedAt: createdAt}, nil
+	return db.CreateListRow{ID: listID, Title: arg.Title, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken}, nil
 }
 
-func (f *fakeQueries) ListListsForOwner(_ context.Context, ownerID uuid.UUID) ([]db.ListListsForOwnerRow, error) {
-	f.listsOwner = ownerID
+func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error) {
+	f.listsUser = userID
 	return f.lists, f.err
 }
 
-func (f *fakeQueries) GetListForOwner(_ context.Context, arg db.GetListForOwnerParams) (db.List, error) {
+func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMemberParams) (db.List, error) {
 	f.getParams = arg
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: arg.ID, OwnerID: arg.OwnerID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, nil
+	return db.List{ID: arg.ID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, nil
+}
+
+func (f *fakeQueries) JoinListByEditToken(_ context.Context, arg db.JoinListByEditTokenParams) (uuid.UUID, error) {
+	f.joinParams = arg
+	if f.err != nil {
+		return uuid.Nil, f.err
+	}
+	return listID, nil
 }
 
 func do(t *testing.T, method, url, body string) (int, string) {
@@ -85,8 +97,8 @@ func TestCreateList(t *testing.T) {
 	if status != http.StatusCreated {
 		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
 	}
-	if queries.created.OwnerID != testUser.ID {
-		t.Errorf("owner = %s, want %s", queries.created.OwnerID, testUser.ID)
+	if queries.created.UserID != testUser.ID {
+		t.Errorf("owner = %s, want %s", queries.created.UserID, testUser.ID)
 	}
 	if queries.created.Title != "Baby's wishlist" {
 		t.Errorf("title = %q, want it trimmed", queries.created.Title)
@@ -94,12 +106,15 @@ func TestCreateList(t *testing.T) {
 	if len(queries.created.ShareSlug) != 10 {
 		t.Errorf("share slug = %q, want 10 characters", queries.created.ShareSlug)
 	}
+	if len(queries.created.EditToken) != 8 {
+		t.Errorf("edit token = %q, want 8 characters", queries.created.EditToken)
+	}
 
-	var got listResponse
+	var got listDetailResponse
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.ID != listID || got.ShareSlug != queries.created.ShareSlug {
+	if got.ID != listID || got.ShareSlug != queries.created.ShareSlug || got.EditToken != queries.created.EditToken {
 		t.Errorf("response = %+v", got)
 	}
 }
@@ -149,16 +164,18 @@ func TestCreateListRejectsHugeBody(t *testing.T) {
 	}
 }
 
-func TestCreateListRetriesTakenSlug(t *testing.T) {
+func TestCreateListRetriesTakenLinks(t *testing.T) {
 	taken := &pgconn.PgError{Code: uniqueViolation, ConstraintName: "lists_share_slug_key"}
+	tokenTaken := &pgconn.PgError{Code: uniqueViolation, ConstraintName: "lists_edit_token_key"}
 	tests := []struct {
 		name       string
 		errs       []error
 		wantStatus int
 		wantCalls  int
 	}{
-		{"one clash, then free", []error{taken}, http.StatusCreated, 2},
-		{"clashes every time", []error{taken, taken, taken}, http.StatusInternalServerError, slugAttempts},
+		{"one slug clash, then free", []error{taken}, http.StatusCreated, 2},
+		{"one edit token clash, then free", []error{tokenTaken}, http.StatusCreated, 2},
+		{"clashes every time", []error{taken, tokenTaken, taken}, http.StatusInternalServerError, linkAttempts},
 		{"other unique violation", []error{&pgconn.PgError{Code: uniqueViolation, ConstraintName: "lists_pkey"}}, http.StatusInternalServerError, 1},
 	}
 
@@ -175,8 +192,8 @@ func TestCreateListRetriesTakenSlug(t *testing.T) {
 			if len(queries.slugs) != tt.wantCalls {
 				t.Fatalf("CreateList called %d times, want %d", len(queries.slugs), tt.wantCalls)
 			}
-			if len(queries.slugs) > 1 && queries.slugs[0] == queries.slugs[1] {
-				t.Error("retry reused the taken slug")
+			if len(queries.slugs) > 1 && (queries.slugs[0] == queries.slugs[1] || queries.tokens[0] == queries.tokens[1]) {
+				t.Error("retry reused a taken slug or edit token")
 			}
 		})
 	}
@@ -194,8 +211,8 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 }
 
 func TestListLists(t *testing.T) {
-	queries := &fakeQueries{lists: []db.ListListsForOwnerRow{
-		{List: db.List{ID: listID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt}, ItemCount: 12},
+	queries := &fakeQueries{lists: []db.ListListsForMemberRow{
+		{List: db.List{ID: listID, Title: "Bedtime books", ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, ItemCount: 12},
 	}}
 	srv := newTestServerWith(t, queries)
 
@@ -204,8 +221,8 @@ func TestListLists(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want %d", status, http.StatusOK)
 	}
-	if queries.listsOwner != testUser.ID {
-		t.Errorf("owner = %s, want %s", queries.listsOwner, testUser.ID)
+	if queries.listsUser != testUser.ID {
+		t.Errorf("user = %s, want %s", queries.listsUser, testUser.ID)
 	}
 	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
 	if body != want {
@@ -232,10 +249,10 @@ func TestGetList(t *testing.T) {
 	if status != http.StatusOK {
 		t.Fatalf("status = %d, want %d", status, http.StatusOK)
 	}
-	if queries.getParams != (db.GetListForOwnerParams{ID: listID, OwnerID: testUser.ID}) {
-		t.Errorf("params = %+v, want the list ID and the signed-in owner", queries.getParams)
+	if queries.getParams != (db.GetListForMemberParams{ID: listID, UserID: testUser.ID}) {
+		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z"}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","editToken":"` + editToken + `"}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
