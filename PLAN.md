@@ -182,7 +182,7 @@ The real use is managing my baby's books. Keep everything as simple as that need
 - **Export, import and copy:**
   - Any member can export a list as CSV from the ⋯ menu. The columns are Title, Authors, Year, ISBN, Link, Note, Bought, Open Library work and Cover.
   - "Import" on Your lists makes a new list from a CSV. Only Title is required, columns can be in any order, and the list type is guessed from the columns. The whole import is one transaction, and a bad row rejects it with the row number.
-  - "Copy items" copies chosen items to another list of the same type that you're a member of. Books already on the target list are skipped, and bought marks aren't copied.
+  - "Copy" copies chosen items to another list of the same type that you're a member of. Books already on the target list are skipped, and bought marks aren't copied.
 - **Where to buy:** no store links. Givers buy wherever they like, using the title, author and ISBN shown.
 - **No prices for books.** Budgets don't apply to book lists.
 - No accounts needed, as with the rest of the app.
@@ -201,7 +201,7 @@ Small PRs, each one working end to end and under a few hundred lines.
    - sqlc arrives with the first query, in the create-a-list PR.
 4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
 5. **Create a list:** create a list, and see your lists.
-6. **Edit link:** the private edit link, behind the list's ⋯ menu.
+6. **Edit link:** the private edit link, behind "Open on another device" in the list's ⋯ menu.
 7. **Book search:** Open Library search in an "Add item" dialog.
 8. **List types:** pick Books or Anything in a "New list" dialog.
 9. **Add and remove items:** books from search or by hand, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).

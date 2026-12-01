@@ -2,7 +2,6 @@ import { LinkField } from "#/components/shared/LinkField";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "#/components/ui/dialog";
@@ -23,13 +22,12 @@ export function EditLinkDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="sm:max-w-md">
 				<DialogHeader className="pr-8">
-					<DialogTitle className="leading-normal">Your edit link</DialogTitle>
-					<DialogDescription>
-						Use this link to edit the list on another device.
-					</DialogDescription>
+					<DialogTitle className="leading-normal">
+						Open on another device
+					</DialogTitle>
 				</DialogHeader>
 				<LinkField
-					label="Your edit link"
+					label="Edit link"
 					url={listLinkUrl("edit", window.location.origin, editToken)}
 				/>
 			</DialogContent>

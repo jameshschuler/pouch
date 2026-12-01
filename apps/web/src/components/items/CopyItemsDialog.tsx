@@ -41,7 +41,7 @@ export function CopyItemsDialog({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<SheetDialogContent>
 				<DialogHeader className="pr-8">
-					<DialogTitle className="leading-normal">Copy items</DialogTitle>
+					<DialogTitle className="leading-normal">Copy</DialogTitle>
 				</DialogHeader>
 				{skipped !== null ? (
 					<>
