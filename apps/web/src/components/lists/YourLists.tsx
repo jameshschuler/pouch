@@ -15,7 +15,7 @@ export function YourLists() {
 	return (
 		<section className="flex flex-col gap-4">
 			<div className="flex items-center justify-between gap-3">
-				<h1 className="font-heading text-xl font-bold">Your lists</h1>
+				<h1 className="text-xl font-bold">Your lists</h1>
 				{lists && lists.length > 0 && (
 					<div className="flex items-center gap-2">
 						<ImportListDialog

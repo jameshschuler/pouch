@@ -24,7 +24,7 @@ export function ListDetail({ slug }: { slug: string }) {
 						Your lists
 					</Link>
 					<div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-						<h1 className="min-w-0 flex-1 basis-48 truncate font-heading text-xl font-bold">
+						<h1 className="min-w-0 flex-1 basis-48 truncate text-xl font-bold">
 							{list.title}
 						</h1>
 						<div className="flex flex-wrap items-center gap-2">
