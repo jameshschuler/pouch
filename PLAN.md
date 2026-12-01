@@ -153,7 +153,8 @@ The remaining budget is `list.budget` minus the sum of `claim.amount`, so it isn
 - **CI/CD:** GitHub Actions.
   - Every PR runs format, lint, type check and tests for both apps.
   - Render auto-deploys `main` only after CI passes.
-  - Database migrations (goose) run in Render's pre-deploy step. A failed migration stops the deploy. CI runs them up, down to zero and back up against a throwaway Postgres.
+  - Both services run on Render's free plan for now. Free services sleep after 15 minutes idle and take about a minute to wake.
+  - Database migrations (goose) run at API start, before the server, because the free plan has no pre-deploy step. A failed migration stops the API from starting. CI runs them up, down to zero and back up against a throwaway Postgres.
 
 ## Layout
 
