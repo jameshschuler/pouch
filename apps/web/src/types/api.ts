@@ -32,6 +32,7 @@ export interface Item {
 	title: string;
 	authors: string[];
 	publishedYear: number | null;
+	isbn: string | null;
 	imageUrl: string | null;
 	url: string | null;
 	notes: string | null;
@@ -42,9 +43,10 @@ export interface Item {
 
 export interface NewBookItem {
 	title: string;
-	workId: string;
+	workId?: string;
 	authors: string[];
 	publishedYear?: number;
+	isbn?: string;
 	coverId?: number;
 }
 

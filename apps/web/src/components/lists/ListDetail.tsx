@@ -39,6 +39,7 @@ export function ListDetail({ slug }: { slug: string }) {
 						items={list.items}
 						slug={list.shareSlug}
 						viewer={list.role}
+						listType={list.type}
 					/>
 				</section>
 			)}

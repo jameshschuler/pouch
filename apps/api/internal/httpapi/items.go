@@ -15,6 +15,7 @@ import (
 	"github.com/jameshschuler/pouch/apps/api/internal/auth"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
+	"github.com/jameshschuler/pouch/apps/api/internal/isbn"
 	"github.com/jameshschuler/pouch/apps/api/internal/weblink"
 )
 
@@ -33,6 +34,7 @@ type itemRequest struct {
 	WorkID        string   `json:"workId"`
 	Authors       []string `json:"authors"`
 	PublishedYear *int32   `json:"publishedYear"`
+	ISBN          string   `json:"isbn"`
 	CoverID       *int     `json:"coverId"`
 	URL           string   `json:"url"`
 	Notes         string   `json:"notes"`
@@ -45,6 +47,7 @@ type itemResponse struct {
 	Title         string        `json:"title"`
 	Authors       []string      `json:"authors"`
 	PublishedYear *int32        `json:"publishedYear"`
+	ISBN          *string       `json:"isbn"`
 	ImageURL      *string       `json:"imageUrl"`
 	URL           *string       `json:"url"`
 	Notes         *string       `json:"notes"`
@@ -61,6 +64,7 @@ func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 		Title:         item.Title,
 		Authors:       item.Authors,
 		PublishedYear: item.PublishedYear,
+		ISBN:          item.ISBN,
 		ImageURL:      item.ImageURL,
 		URL:           item.URL,
 		Notes:         item.Notes,
@@ -139,10 +143,7 @@ func newItemParams(list db.List, body itemRequest) (db.CreateItemParams, error) 
 
 func bookParams(params db.CreateItemParams, body itemRequest) (db.CreateItemParams, error) {
 	if body.URL != "" {
-		return db.CreateItemParams{}, badRequest("books come from Open Library and can't have a link")
-	}
-	if !workIDPattern.MatchString(body.WorkID) {
-		return db.CreateItemParams{}, badRequest("workId must be an Open Library work like OL151798W")
+		return db.CreateItemParams{}, badRequest("books can't have a link")
 	}
 	for _, author := range body.Authors {
 		if author = strings.TrimSpace(author); author != "" && len(params.Authors) < maxAuthors {
@@ -152,6 +153,25 @@ func bookParams(params db.CreateItemParams, body itemRequest) (db.CreateItemPara
 	if year := body.PublishedYear; year != nil && (*year < -maxYear || *year > maxYear) {
 		return db.CreateItemParams{}, badRequest("publishedYear must have at most 4 digits")
 	}
+	if raw := strings.TrimSpace(body.ISBN); raw != "" {
+		normalized, ok := isbn.Normalize(raw)
+		if !ok {
+			return db.CreateItemParams{}, badRequest("isbn must be a valid ISBN-10 or ISBN-13")
+		}
+		params.ISBN = &normalized
+	}
+	params.PublishedYear = body.PublishedYear
+
+	if body.WorkID == "" {
+		if body.CoverID != nil {
+			return db.CreateItemParams{}, badRequest("only books from Open Library have a cover")
+		}
+		params.Source = db.ItemSourceManual
+		return params, nil
+	}
+	if !workIDPattern.MatchString(body.WorkID) {
+		return db.CreateItemParams{}, badRequest("workId must be an Open Library work like OL151798W")
+	}
 	if body.CoverID != nil {
 		if *body.CoverID <= 0 {
 			return db.CreateItemParams{}, badRequest("coverId must be positive")
@@ -160,13 +180,12 @@ func bookParams(params db.CreateItemParams, body itemRequest) (db.CreateItemPara
 	}
 	params.Source = db.ItemSourceOpenLibrary
 	params.ExternalID = &body.WorkID
-	params.PublishedYear = body.PublishedYear
 	return params, nil
 }
 
 func manualParams(params db.CreateItemParams, body itemRequest) (db.CreateItemParams, error) {
-	if body.WorkID != "" || len(body.Authors) > 0 || body.PublishedYear != nil || body.CoverID != nil {
-		return db.CreateItemParams{}, badRequest("only book lists take Open Library details")
+	if body.WorkID != "" || len(body.Authors) > 0 || body.PublishedYear != nil || strings.TrimSpace(body.ISBN) != "" || body.CoverID != nil {
+		return db.CreateItemParams{}, badRequest("only book lists take book details")
 	}
 	params.Source = db.ItemSourceManual
 	if link := strings.TrimSpace(body.URL); link != "" {

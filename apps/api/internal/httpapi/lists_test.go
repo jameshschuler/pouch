@@ -107,7 +107,7 @@ func (f *fakeQueries) CreateItem(_ context.Context, arg db.CreateItemParams) (db
 	if f.createErr != nil {
 		return db.Item{}, f.createErr
 	}
-	return db.Item{ID: itemID, ListID: arg.ListID, AddedBy: arg.AddedBy, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
+	return db.Item{ID: itemID, ListID: arg.ListID, AddedBy: arg.AddedBy, Source: arg.Source, ExternalID: arg.ExternalID, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ISBN: arg.ISBN, ImageURL: arg.ImageURL, URL: arg.URL, Notes: arg.Notes, CreatedAt: createdAt}, nil
 }
 
 func (f *fakeQueries) SetItemBought(_ context.Context, arg db.SetItemBoughtParams) (db.Item, error) {

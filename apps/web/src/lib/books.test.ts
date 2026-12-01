@@ -30,12 +30,14 @@ describe("bookItem", () => {
 				coverId: 35556,
 				coverUrl: "https://covers.openlibrary.org/b/id/35556-M.jpg",
 				firstPublishYear: 1947,
+				isbn: "9780694003617",
 			}),
 		).toEqual({
 			title: "Goodnight Moon",
 			workId: "OL151798W",
 			authors: ["Margaret Wise Brown"],
 			publishedYear: 1947,
+			isbn: "9780694003617",
 			coverId: 35556,
 		});
 	});

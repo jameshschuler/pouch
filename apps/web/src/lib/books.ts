@@ -18,6 +18,7 @@ export function bookItem(book: BookSearchResult): NewBookItem {
 		workId: book.workId,
 		authors: book.authors,
 		publishedYear: book.firstPublishYear,
+		isbn: book.isbn,
 		coverId: book.coverId,
 	};
 }

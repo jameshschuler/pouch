@@ -181,6 +181,7 @@ type Item struct {
 	URL           *string    `json:"url"`
 	BoughtAt      *time.Time `json:"boughtAt"`
 	AddedBy       *uuid.UUID `json:"addedBy"`
+	ISBN          *string    `json:"isbn"`
 }
 
 type List struct {

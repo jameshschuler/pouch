@@ -9,6 +9,7 @@ const item: Item = {
 	title: "Goodnight Moon",
 	authors: ["Margaret Wise Brown"],
 	publishedYear: 1947,
+	isbn: null,
 	imageUrl: null,
 	url: null,
 	notes: null,

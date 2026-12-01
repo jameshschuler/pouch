@@ -12,9 +12,9 @@ import (
 )
 
 const createItem = `-- name: CreateItem :one
-insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, image_url, url, notes)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn
 `
 
 type CreateItemParams struct {
@@ -25,6 +25,7 @@ type CreateItemParams struct {
 	Title         string     `json:"title"`
 	Authors       []string   `json:"authors"`
 	PublishedYear *int32     `json:"publishedYear"`
+	ISBN          *string    `json:"isbn"`
 	ImageURL      *string    `json:"imageUrl"`
 	URL           *string    `json:"url"`
 	Notes         *string    `json:"notes"`
@@ -39,6 +40,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.Title,
 		arg.Authors,
 		arg.PublishedYear,
+		arg.ISBN,
 		arg.ImageURL,
 		arg.URL,
 		arg.Notes,
@@ -60,6 +62,7 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.URL,
 		&i.BoughtAt,
 		&i.AddedBy,
+		&i.ISBN,
 	)
 	return i, err
 }
@@ -87,7 +90,7 @@ func (q *Queries) DeleteItemForMember(ctx context.Context, arg DeleteItemForMemb
 }
 
 const listItemsForList = `-- name: ListItemsForList :many
-select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by from pouch.items
+select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn from pouch.items
 where list_id = $1 and hidden_at is null
 order by bought_at is not null, created_at desc, id desc
 `
@@ -117,6 +120,7 @@ func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Ite
 			&i.URL,
 			&i.BoughtAt,
 			&i.AddedBy,
+			&i.ISBN,
 		); err != nil {
 			return nil, err
 		}
@@ -133,7 +137,7 @@ update pouch.items i
 set bought_at = case when $1::boolean then coalesce(i.bought_at, now()) end
 from pouch.lists l
 where i.id = $2 and i.hidden_at is null and l.id = i.list_id and l.share_slug = $3
-returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn
 `
 
 type SetItemBoughtParams struct {
@@ -161,6 +165,7 @@ func (q *Queries) SetItemBought(ctx context.Context, arg SetItemBoughtParams) (I
 		&i.URL,
 		&i.BoughtAt,
 		&i.AddedBy,
+		&i.ISBN,
 	)
 	return i, err
 }
