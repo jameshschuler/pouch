@@ -7,12 +7,13 @@ import { isSearchable } from "#/lib/openlibrary";
 import { bookSearchQuery } from "#/lib/queries";
 import { BookSearchResults } from "./BookSearchResults";
 
-const typingPauseMs = 300;
+const typingPauseMs = 250;
+const maxTypingWaitMs = 500;
 
 export function BookSearch({ slug }: { slug: string }) {
 	const [query, setQuery] = useState("");
 	const typed = query.trim();
-	const searchQuery = useDebouncedValue(typed, typingPauseMs);
+	const searchQuery = useDebouncedValue(typed, typingPauseMs, maxTypingWaitMs);
 	const fetching =
 		useIsFetching({
 			queryKey: bookSearchQuery(searchQuery).queryKey,
