@@ -6,6 +6,7 @@ interface ListFields {
 	type: ListType;
 	shareSlug: string;
 	createdAt: string;
+	updatedAt: string;
 }
 
 export interface List extends ListFields {
