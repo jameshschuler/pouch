@@ -33,7 +33,7 @@ func TestGetListIncludesItems(t *testing.T) {
 	if queries.itemsList != listID {
 		t.Errorf("items list = %s, want %s", queries.itemsList, listID)
 	}
-	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
+	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"isbn":null,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
 	if !strings.Contains(body, want) {
 		t.Errorf("body = %s, want it to contain %s", body, want)
 	}
@@ -143,11 +143,13 @@ func TestCreateItemRejectsBadInput(t *testing.T) {
 		{"year too big", db.ListTypeBooks, `{"title":"Anthology","workId":"OL1W","publishedYear":20240}`, "publishedYear must have at most 4 digits"},
 		{"manual with port out of range", db.ListTypeAnything, `{"title":"Rings","url":"http://example.com:99999/rings"}`, "link must be a web address starting with http:// or https://"},
 		{"notes too long", db.ListTypeAnything, `{"title":"Rings","notes":"` + strings.Repeat("a", 1001) + `"}`, "notes must be 1000 characters or fewer"},
-		{"book without work", db.ListTypeBooks, `{"title":"Goodnight Moon"}`, "workId must be an Open Library work like OL151798W"},
 		{"book with edition id", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL7353617M"}`, "workId must be an Open Library work like OL151798W"},
-		{"book with link", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","url":"https://example.com"}`, "books come from Open Library and can't have a link"},
+		{"book with link", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","url":"https://example.com"}`, "books can't have a link"},
+		{"book with bad isbn", db.ListTypeBooks, `{"title":"Goodnight Moon","isbn":"9780064430174"}`, "isbn must be a valid ISBN-10 or ISBN-13"},
+		{"hand-added book with cover", db.ListTypeBooks, `{"title":"Grandma's recipes","coverId":1}`, "only books from Open Library have a cover"},
+		{"manual with isbn", db.ListTypeAnything, `{"title":"Rings","isbn":"9780064430173"}`, "only book lists take book details"},
 		{"book with bad cover", db.ListTypeBooks, `{"title":"Goodnight Moon","workId":"OL1W","coverId":-1}`, "coverId must be positive"},
-		{"manual with book details", db.ListTypeAnything, `{"title":"Rings","workId":"OL1W"}`, "only book lists take Open Library details"},
+		{"manual with book details", db.ListTypeAnything, `{"title":"Rings","workId":"OL1W"}`, "only book lists take book details"},
 		{"manual with non-web link", db.ListTypeAnything, `{"title":"Rings","url":"javascript:alert(1)"}`, "link must be a web address starting with http:// or https://"},
 		{"manual with link missing host", db.ListTypeAnything, `{"title":"Rings","url":"https://"}`, "link must be a web address starting with http:// or https://"},
 		{"manual with huge link", db.ListTypeAnything, `{"title":"Rings","url":"https://example.com/` + strings.Repeat("a", 2000) + `"}`, "link must be a web address starting with http:// or https://"},
@@ -254,5 +256,43 @@ func TestDeleteListNotFound(t *testing.T) {
 
 	if status != http.StatusNotFound || body != `{"error":"list not found"}` {
 		t.Errorf("got %d %s, want 404 list not found", status, body)
+	}
+}
+
+func TestCreateBookByHand(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Grandma's lullabies","authors":["Ruth Ellis"],"isbn":"978-0-06-443017-3"}`)
+
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
+	}
+	got := queries.newItem
+	if got.Source != db.ItemSourceManual || got.ExternalID != nil || got.ImageURL != nil {
+		t.Errorf("params = %+v, want a hand-added book with no Open Library details", got)
+	}
+	if len(got.Authors) != 1 || got.Authors[0] != "Ruth Ellis" {
+		t.Errorf("authors = %q", got.Authors)
+	}
+	if got.ISBN == nil || *got.ISBN != "9780064430173" {
+		t.Errorf("isbn = %v, want it without hyphens", got.ISBN)
+	}
+}
+
+func TestCreateBookKeepsISBN(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPost, itemsURL(srv.URL), `{"title":"Goodnight Moon","workId":"OL151798W","isbn":"9780064430173"}`)
+
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusCreated, body)
+	}
+	if queries.newItem.Source != db.ItemSourceOpenLibrary || queries.newItem.ISBN == nil || *queries.newItem.ISBN != "9780064430173" {
+		t.Errorf("params = %+v", queries.newItem)
+	}
+	if !strings.Contains(body, `"isbn":"9780064430173"`) {
+		t.Errorf("body = %s, want the isbn", body)
 	}
 }

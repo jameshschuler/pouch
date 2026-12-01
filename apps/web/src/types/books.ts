@@ -5,4 +5,5 @@ export interface BookSearchResult {
 	coverId?: number;
 	coverUrl?: string;
 	firstPublishYear?: number;
+	isbn?: string;
 }

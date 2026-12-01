@@ -109,8 +109,9 @@ The MVP leaves this out on purpose (see "MVP: books"). When it comes back, it re
 
 - `list` (id, title, description, recipient_id, visibility, share_slug, edit_token, budget, currency, event_date, archived_at, created_at, updated_at)
   - `edit_token` is the private edit link, and `collaborator_token` is the collaborator link. Opening either adds the current session as a member, as `owner` or `editor`.
-- `item` (id, list_id, added_by, source, external_id, title, authors, published_year, image_url, url, notes, price, quantity, hidden_at, created_at, updated_at)
-  - `source` is `manual` or `openlibrary` (and `url` later). A Books list only takes `openlibrary` items, and an Anything list only takes `manual` ones.
+- `item` (id, list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes, price, quantity, hidden_at, created_at, updated_at)
+  - `source` is `manual` or `openlibrary` (and `url` later). A Books list takes `openlibrary` books and hand-added (`manual`) books. An Anything list only takes `manual` items.
+  - `isbn` is stored without hyphens and must be a valid ISBN-10 or ISBN-13. Books from Open Library get the work's first ISBN-13.
   - `external_id` is the Open Library work, like `OL151798W`. `authors` and `published_year` are book details, kept as real columns so they're typed.
   - `url` is the link on a hand-added item. The API only accepts `http` and `https` links.
   - Prices use the list's currency.
@@ -196,12 +197,14 @@ Small PRs, each one working end to end and under a few hundred lines.
    - sqlc arrives with the first query, in the create-a-list PR.
 4. **Anonymous sessions:** the web app starts a hidden anonymous session, and the Go API checks its token.
 5. **Create a list:** create a list, and see your lists.
-6. **Edit link:** the private edit link and the "Save this to get back in" screen.
+6. **Edit link:** the private edit link, behind the list's ⋯ menu.
 7. **Book search:** Open Library search in an "Add item" dialog.
 8. **List types:** pick Books or Anything in a "New list" dialog.
-9. **Add and remove items:** books from search, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
+9. **Add and remove items:** books from search or by hand, anything else by hand, with the name filled in from a pasted link. Delete a list. An item that's already bought is hidden, not deleted (once claims exist).
 10. **Share page:** the read-only `/l/<slug>` page, with server rendering and preview cards for chat apps.
 11. **Bought mark:** mark an item as bought and undo it, from the share page.
+12. **Roles:** viewer and collaborator links from the Share dialog.
+13. **ISBN and hand-added books:** show an ISBN on books, and add books Open Library doesn't have.
 
 ## Phases
 

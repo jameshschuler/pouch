@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	coverUrl,
 	isSearchable,
+	pickIsbn,
 	SearchTimeoutError,
 	searchBooks,
 } from "./openlibrary";
@@ -29,7 +30,7 @@ describe("searchBooks", () => {
 		expect(String(url)).toMatch(/^https:\/\/openlibrary\.org\/search\.json\?/);
 		expect(params.get("q")).toBe("goodnight moon & co");
 		expect(params.get("fields")).toBe(
-			"key,title,author_name,cover_i,first_publish_year",
+			"key,title,author_name,cover_i,first_publish_year,isbn",
 		);
 		expect(params.get("limit")).toBe("20");
 		controller.abort();
@@ -46,6 +47,7 @@ describe("searchBooks", () => {
 						author_name: ["Margaret Wise Brown"],
 						cover_i: 35556,
 						first_publish_year: 1947,
+						isbn: ["0694003611", "9780694003617", "9780060775858"],
 					},
 					{ key: "/works/OL20877447W", title: "Pat the Bunny", cover_i: -1 },
 				],
@@ -60,6 +62,7 @@ describe("searchBooks", () => {
 				coverId: 35556,
 				coverUrl: "https://covers.openlibrary.org/b/id/35556-M.jpg",
 				firstPublishYear: 1947,
+				isbn: "9780694003617",
 			},
 			{
 				workId: "OL20877447W",
@@ -68,6 +71,7 @@ describe("searchBooks", () => {
 				coverId: undefined,
 				coverUrl: undefined,
 				firstPublishYear: undefined,
+				isbn: undefined,
 			},
 		]);
 	});
@@ -148,5 +152,19 @@ describe("coverUrl", () => {
 		expect(coverUrl(35556)).toBe(
 			"https://covers.openlibrary.org/b/id/35556-M.jpg",
 		);
+	});
+});
+
+describe("pickIsbn", () => {
+	it.each([
+		[["0694003611", "9780694003617"], "9780694003617"],
+		[["0694003611", "080442957X"], "0694003611"],
+		[["B000ABCDEF", "9790000000001"], "9790000000001"],
+		[["9780064430174", "9780064430173"], "9780064430173"],
+		[["0064430171", "080442957X"], "080442957X"],
+		[["12345"], undefined],
+		[[], undefined],
+	])("picks from %j: %s", (isbns, want) => {
+		expect(pickIsbn(isbns)).toBe(want);
 	});
 });

@@ -44,6 +44,7 @@ sql:
           pouch_member_role_editor: MemberRoleEditor
           image_url: ImageURL
           url: URL
+          isbn: ISBN
           pouch_item_source: ItemSource
           pouch_item_source_manual: ItemSourceManual
           pouch_item_source_openlibrary: ItemSourceOpenLibrary

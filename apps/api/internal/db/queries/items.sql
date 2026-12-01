@@ -4,8 +4,8 @@ where list_id = $1 and hidden_at is null
 order by bought_at is not null, created_at desc, id desc;
 
 -- name: CreateItem :one
-insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, image_url, url, notes)
-values (@list_id, @added_by, @source, sqlc.narg(external_id), @title, @authors, sqlc.narg(published_year), sqlc.narg(image_url), sqlc.narg(url), sqlc.narg(notes))
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
+values (@list_id, @added_by, @source, sqlc.narg(external_id), @title, @authors, sqlc.narg(published_year), sqlc.narg(isbn), sqlc.narg(image_url), sqlc.narg(url), sqlc.narg(notes))
 returning *;
 
 -- name: DeleteItemForMember :one
