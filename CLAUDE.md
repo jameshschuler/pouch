@@ -58,12 +58,12 @@
 
 ## UI & Frontend
 
-- **The design system is shadcn's `base-nova` style on Base UI, with the neutral theme.** Keep it monochrome. Reserve `bg-primary` for primary actions and active states. Use `rounded-md`/`rounded-lg`, `shadow-sm` at most, and `border border-border` or `bg-muted/50` to separate layers. No gradients, glows, colored shadows, heavy shadows or `rounded-2xl`/`rounded-3xl`.
+- **The design system is shadcn's `base-nova` style on Base UI, with Pouch's warm theme.** Neutrals are cream and warm brown. Terracotta (`bg-primary`) is only for primary actions, active states, focus rings and the wordmark. Page titles, empty-state titles and the wordmark use Nunito (`font-heading`); everything else uses Geist. The look is soft and friendly: pill-shaped buttons, rounded cards and inputs from the `--radius` token (`rounded-lg`), and white cards (`bg-card`) on the cream background. Use `shadow-sm` at most. No gradients, glows, colored or heavy shadows.
 - **Use theme tokens, not raw colors.** Colors come from the CSS variables (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`) so dark mode works.
-- **Compose, don't hand-roll.** Build features from the `ui/` primitives (`Button`, `Card`, `Input`, `Dialog`, …) instead of raw elements with long class strings. If a primitive is missing, add it with `pnpm dlx shadcn@4.23.1 add <name>` from `apps/web` and decline overwriting existing files. Never edit `ui/` files unless fixing a bug.
+- **Compose, don't hand-roll.** Build features from the `ui/` primitives (`Button`, `Card`, `Input`, `Dialog`, …) instead of raw elements with long class strings. If a primitive is missing, add it with `pnpm dlx shadcn@4.23.1 add <name>` from `apps/web` and decline overwriting existing files. Edit `ui/` files only to fix a bug or to change the app-wide look (such as button size and shape).
 - **Use `cn()` for conditional classes.** Import it from the `cn` package, as the `ui/` primitives do. Never build class strings with template literals or `+`.
 - **Cover every interactive state.** Hover, `focus-visible` (match the primitives' ring), disabled, and pending. Disable submit buttons while a mutation runs.
-- **Keep it dense.** Use `p-3`/`p-4` inside cards and `gap-2` to `gap-4` between items. Larger spacing is for separating page sections or a landing page hero.
+- **Comfortable, not cramped.** Use `p-4` inside cards and `gap-2` to `gap-4` between items. Larger spacing is for separating page sections.
 - **Icons only where they help.** Use them for primary actions, status and navigation. Don't put an icon on every heading, row or button.
 - **Defend against real data.** Use `min-w-0` and `truncate` (or wrapping) on text in flex rows, `tabular-nums` on numbers that change, and `whitespace-nowrap` on short values. Long book titles and author lists are the usual offenders. Check layouts at 375px wide.
 - **Loading, error and empty states are part of the feature.** Every data view handles all three. A page that needs several queries loads them in its route loader so it shows one loading state and one error state.

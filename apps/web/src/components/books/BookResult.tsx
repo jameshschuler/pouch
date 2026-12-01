@@ -23,7 +23,7 @@ export function BookResult({ book, slug }: BookResultProps) {
 		!(addItem.error instanceof ApiError && addItem.error.status === 409);
 
 	return (
-		<li className="flex min-w-0 gap-3 rounded-lg border border-border p-3">
+		<li className="flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4">
 			<BookCover url={book.coverUrl} />
 			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<BookDetails

@@ -18,7 +18,7 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 	const bought = item.boughtAt !== null;
 
 	return (
-		<li className="flex min-w-0 gap-3 rounded-lg border border-border p-3">
+		<li className="flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4">
 			{listType === "books" && <BookCover url={item.imageUrl ?? undefined} />}
 			<div
 				className={cn(
