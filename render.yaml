@@ -20,7 +20,7 @@ services:
         sync: false
 
   - type: web
-    name: pouch-web
+    name: getpouch
     runtime: node
     plan: free
     branch: main
