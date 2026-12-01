@@ -3,6 +3,7 @@ import type { Item } from "#/types/api";
 import {
 	canRemoveItem,
 	formatItemCount,
+	formatListTimes,
 	isListType,
 	isWebLink,
 	linkHost,
@@ -18,6 +19,22 @@ describe("formatItemCount", () => {
 		[120, "120 items"],
 	])("formats %i as %s", (count, text) => {
 		expect(formatItemCount(count)).toBe(text);
+	});
+});
+
+describe("formatListTimes", () => {
+	const now = new Date("2026-12-01T12:00:00Z");
+
+	it("shows both times when the list changed later", () => {
+		expect(
+			formatListTimes("2026-11-30T09:00:00Z", "2026-12-01T10:00:00Z", now),
+		).toBe("Created yesterday · Updated 2 hours ago");
+	});
+
+	it("shows only the created time when both read the same", () => {
+		expect(
+			formatListTimes("2026-12-01T11:58:30Z", "2026-12-01T11:58:50Z", now),
+		).toBe("Created 1 minute ago");
 	});
 });
 

@@ -1,9 +1,22 @@
 import type { Item, ListType, MemberRole } from "#/types/api";
+import { formatWhen } from "./dates";
 
 export const maxListTitleLength = 100;
 
 export function formatItemCount(count: number): string {
 	return count === 1 ? "1 item" : `${count} items`;
+}
+
+export function formatListTimes(
+	createdAt: string,
+	updatedAt: string,
+	now: Date,
+): string {
+	const created = formatWhen(createdAt, now);
+	const updated = formatWhen(updatedAt, now);
+	return updated === created
+		? `Created ${created}`
+		: `Created ${created} · Updated ${updated}`;
 }
 
 export const listTypeValues = [

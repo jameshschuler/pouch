@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { BookCover } from "#/components/books/BookCover";
 import { BookDetails } from "#/components/books/BookDetails";
 import { buttonVariants } from "#/components/ui/button";
+import { formatWhen } from "#/lib/dates";
 import { canRemoveItem, linkHost } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
@@ -48,6 +49,11 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 				{item.notes && (
 					<p className="text-sm break-words whitespace-pre-line text-muted-foreground">
 						{item.notes}
+					</p>
+				)}
+				{viewer !== "giver" && (
+					<p className="text-xs text-muted-foreground">
+						Added {formatWhen(item.createdAt, new Date())}
 					</p>
 				)}
 			</div>

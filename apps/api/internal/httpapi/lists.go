@@ -26,6 +26,7 @@ type listResponse struct {
 	Type      db.ListType `json:"type"`
 	ShareSlug string      `json:"shareSlug"`
 	CreatedAt time.Time   `json:"createdAt"`
+	UpdatedAt time.Time   `json:"updatedAt"`
 }
 
 type listSummaryResponse struct {
@@ -42,7 +43,7 @@ type listDetailResponse struct {
 }
 
 func newListResponse(list db.List) listResponse {
-	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt}
+	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt, UpdatedAt: list.UpdatedAt}
 }
 
 func newListDetailResponse(member db.GetListForMemberRow, items []db.Item, viewer uuid.UUID) listDetailResponse {

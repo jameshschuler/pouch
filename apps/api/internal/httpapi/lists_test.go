@@ -19,6 +19,7 @@ import (
 var (
 	listID       = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
 	createdAt    = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
+	updatedAt    = time.Date(2026, 11, 30, 14, 5, 0, 0, time.UTC)
 	editToken    = "Ab3x9QkZ"
 	collabTok    = "Cd4y0RlA"
 	targetSlug   = "t4rg3tL1st"
@@ -66,7 +67,7 @@ func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db
 	if f.err != nil {
 		return db.CreateListRow{}, f.err
 	}
-	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: arg.EditToken, CollaboratorToken: arg.CollaboratorToken}, nil
+	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: arg.EditToken, CollaboratorToken: arg.CollaboratorToken}, nil
 }
 
 func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error) {
@@ -97,7 +98,7 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 			listType = db.ListTypeBooks
 		}
 	}
-	list := db.List{ID: id, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken, CollaboratorToken: collabTok}
+	list := db.List{ID: id, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken, CollaboratorToken: collabTok}
 	return db.GetListForMemberRow{List: list, Role: role}, nil
 }
 
@@ -106,7 +107,7 @@ func (f *fakeQueries) GetSharedList(_ context.Context, slug string) (db.List, er
 	if f.err != nil {
 		return db.List{}, f.err
 	}
-	return db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: slug, CreatedAt: createdAt, EditToken: editToken}, nil
+	return db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: slug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, nil
 }
 
 func (f *fakeQueries) DeleteListForMember(_ context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error) {
@@ -150,7 +151,7 @@ func (f *fakeQueries) ImportList(_ context.Context, list db.CreateListParams, it
 	if f.err != nil {
 		return db.CreateListRow{}, f.err
 	}
-	return db.CreateListRow{ID: listID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: createdAt, EditToken: list.EditToken, CollaboratorToken: list.CollaboratorToken}, nil
+	return db.CreateListRow{ID: listID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: list.EditToken, CollaboratorToken: list.CollaboratorToken}, nil
 }
 
 func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error) {
@@ -316,7 +317,7 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 
 func TestListLists(t *testing.T) {
 	queries := &fakeQueries{lists: []db.ListListsForMemberRow{
-		{List: db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, EditToken: editToken}, ItemCount: 12},
+		{List: db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, ItemCount: 12},
 	}}
 	srv := newTestServerWith(t, queries)
 
@@ -328,7 +329,7 @@ func TestListLists(t *testing.T) {
 	if queries.listsUser != testUser.ID {
 		t.Errorf("user = %s, want %s", queries.listsUser, testUser.ID)
 	}
-	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","itemCount":12}]`
+	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","itemCount":12}]`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
@@ -356,7 +357,7 @@ func TestGetList(t *testing.T) {
 	if queries.getParams != (db.GetListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","role":"owner","editToken":"` + editToken + `","collaboratorToken":"` + collabTok + `","items":[]}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","role":"owner","editToken":"` + editToken + `","collaboratorToken":"` + collabTok + `","items":[]}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
