@@ -1,10 +1,4 @@
-import {
-	CopyIcon,
-	DownloadIcon,
-	EllipsisIcon,
-	LinkIcon,
-	Trash2Icon,
-} from "lucide-react";
+import { EllipsisIcon } from "lucide-react";
 import { useState } from "react";
 import { EditLinkDialog } from "#/components/edit-links/EditLinkDialog";
 import { CopyItemsDialog } from "#/components/items/CopyItemsDialog";
@@ -41,7 +35,7 @@ export function ListActionsMenu({ list }: { list: List }) {
 				>
 					<EllipsisIcon />
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-44">
+				<DropdownMenuContent align="end" className="w-52">
 					<DropdownMenuItem
 						onClick={() =>
 							downloadText(
@@ -51,20 +45,17 @@ export function ListActionsMenu({ list }: { list: List }) {
 							)
 						}
 					>
-						<DownloadIcon />
-						Export CSV
+						Export
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						disabled={list.items.length === 0}
 						onClick={() => setDialog("copy")}
 					>
-						<CopyIcon />
-						Copy items
+						Copy
 					</DropdownMenuItem>
 					{list.editToken && (
 						<DropdownMenuItem onClick={() => setDialog("edit-link")}>
-							<LinkIcon />
-							Edit link
+							Open on another device
 						</DropdownMenuItem>
 					)}
 					{list.role === "owner" && (
@@ -74,7 +65,6 @@ export function ListActionsMenu({ list }: { list: List }) {
 								variant="destructive"
 								onClick={() => setDialog("delete")}
 							>
-								<Trash2Icon />
 								Delete
 							</DropdownMenuItem>
 						</>
