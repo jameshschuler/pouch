@@ -78,20 +78,14 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeJSON(w, r, &body); err != nil {
 		return err
 	}
-	title := strings.TrimSpace(body.Title)
-	if title == "" {
-		return badRequest("title is required")
-	}
-	if utf8.RuneCountInString(title) > maxTitleLength {
-		return badRequest("title must be 100 characters or fewer")
-	}
-	if !body.Type.Valid() {
-		return badRequest("type must be books or anything")
+	title, err := validListInput(body.Title, body.Type)
+	if err != nil {
+		return err
 	}
 
 	userID := auth.FromContext(r.Context()).ID
 	params := db.CreateListParams{UserID: userID, Title: title, Type: body.Type}
-	list, err := s.createListWithUniqueLinks(r.Context(), params)
+	list, err := createWithUniqueLinks(r.Context(), params, s.lists.CreateList)
 	if err != nil {
 		return fmt.Errorf("create list: %w", err)
 	}
@@ -100,16 +94,30 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func validListInput(rawTitle string, listType db.ListType) (string, error) {
+	title := strings.TrimSpace(rawTitle)
+	if title == "" {
+		return "", badRequest("title is required")
+	}
+	if utf8.RuneCountInString(title) > maxTitleLength {
+		return "", badRequest("title must be 100 characters or fewer")
+	}
+	if !listType.Valid() {
+		return "", badRequest("type must be books or anything")
+	}
+	return title, nil
+}
+
 const linkAttempts = 3
 
-func (s *Server) createListWithUniqueLinks(ctx context.Context, params db.CreateListParams) (db.List, error) {
+func createWithUniqueLinks(ctx context.Context, params db.CreateListParams, create func(context.Context, db.CreateListParams) (db.CreateListRow, error)) (db.List, error) {
 	var err error
 	for range linkAttempts {
 		params.ShareSlug = sharelink.NewSlug()
 		params.EditToken = sharelink.NewToken()
 		params.CollaboratorToken = sharelink.NewToken()
 		var row db.CreateListRow
-		row, err = s.lists.CreateList(ctx, params)
+		row, err = create(ctx, params)
 		if !isUniqueViolation(err, "lists_share_slug_key") && !isUniqueViolation(err, "lists_edit_token_key") && !isUniqueViolation(err, "lists_collaborator_token_key") {
 			return db.List(row), err
 		}
@@ -151,10 +159,14 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) listForMember(r *http.Request) (db.GetListForMemberRow, error) {
-	params := db.GetListForMemberParams{ShareSlug: chi.URLParam(r, "slug"), UserID: auth.FromContext(r.Context()).ID}
+	return s.memberOf(r, chi.URLParam(r, "slug"), "list not found")
+}
+
+func (s *Server) memberOf(r *http.Request, slug, notFoundMessage string) (db.GetListForMemberRow, error) {
+	params := db.GetListForMemberParams{ShareSlug: slug, UserID: auth.FromContext(r.Context()).ID}
 	member, err := s.lists.GetListForMember(r.Context(), params)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return db.GetListForMemberRow{}, notFound("list not found")
+		return db.GetListForMemberRow{}, notFound(notFoundMessage)
 	}
 	if err != nil {
 		return db.GetListForMemberRow{}, fmt.Errorf("get list: %w", err)

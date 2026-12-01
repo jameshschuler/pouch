@@ -17,12 +17,15 @@ import (
 )
 
 var (
-	listID    = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
-	createdAt = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
-	editToken = "Ab3x9QkZ"
-	collabTok = "Cd4y0RlA"
-	shareSlug = "k3x9QaB2cD"
-	itemID    = uuid.MustParse("5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e")
+	listID       = uuid.MustParse("0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b")
+	createdAt    = time.Date(2026, 11, 28, 9, 30, 0, 0, time.UTC)
+	editToken    = "Ab3x9QkZ"
+	collabTok    = "Cd4y0RlA"
+	targetSlug   = "t4rg3tL1st"
+	missingSlug  = "m1ss1ngL1s"
+	targetListID = uuid.MustParse("1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f")
+	shareSlug    = "k3x9QaB2cD"
+	itemID       = uuid.MustParse("5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e")
 )
 
 type fakeQueries struct {
@@ -44,6 +47,10 @@ type fakeQueries struct {
 	deleteItem db.DeleteItemForMemberParams
 	deleteList db.DeleteListForMemberParams
 	boughtArgs *db.SetItemBoughtParams
+	targetType db.ListType
+	copyArgs   *db.CopyItemsParams
+	imported   []db.CreateItemParams
+	importList db.CreateListParams
 	err        error
 }
 
@@ -72,6 +79,9 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 	if f.err != nil {
 		return db.GetListForMemberRow{}, f.err
 	}
+	if arg.ShareSlug == missingSlug {
+		return db.GetListForMemberRow{}, pgx.ErrNoRows
+	}
 	role := f.role
 	if role == "" {
 		role = db.MemberRoleOwner
@@ -80,7 +90,14 @@ func (f *fakeQueries) GetListForMember(_ context.Context, arg db.GetListForMembe
 	if listType == "" {
 		listType = db.ListTypeBooks
 	}
-	list := db.List{ID: listID, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken, CollaboratorToken: collabTok}
+	id := listID
+	if arg.ShareSlug == targetSlug {
+		id, listType = targetListID, f.targetType
+		if listType == "" {
+			listType = db.ListTypeBooks
+		}
+	}
+	list := db.List{ID: id, Title: "Bedtime books", Type: listType, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, EditToken: editToken, CollaboratorToken: collabTok}
 	return db.GetListForMemberRow{List: list, Role: role}, nil
 }
 
@@ -120,6 +137,20 @@ func (f *fakeQueries) SetItemBought(_ context.Context, arg db.SetItemBoughtParam
 		item.BoughtAt = &createdAt
 	}
 	return item, nil
+}
+
+func (f *fakeQueries) CopyItems(_ context.Context, arg db.CopyItemsParams) ([]uuid.UUID, error) {
+	f.copyArgs = &arg
+	return arg.ItemIds[:len(arg.ItemIds)-1], f.err
+}
+
+func (f *fakeQueries) ImportList(_ context.Context, list db.CreateListParams, items []db.CreateItemParams) (db.CreateListRow, error) {
+	f.importList = list
+	f.imported = items
+	if f.err != nil {
+		return db.CreateListRow{}, f.err
+	}
+	return db.CreateListRow{ID: listID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: createdAt, EditToken: list.EditToken, CollaboratorToken: list.CollaboratorToken}, nil
 }
 
 func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error) {

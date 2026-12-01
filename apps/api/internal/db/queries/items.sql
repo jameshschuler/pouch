@@ -22,3 +22,11 @@ set bought_at = case when @bought::boolean then coalesce(i.bought_at, now()) end
 from pouch.lists l
 where i.id = @id and i.hidden_at is null and l.id = i.list_id and l.share_slug = @share_slug
 returning i.*;
+
+-- name: CopyItems :many
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
+select @target_list_id, @user_id, i.source, i.external_id, i.title, i.authors, i.published_year, i.isbn, i.image_url, i.url, i.notes
+from pouch.items i
+where i.list_id = @source_list_id and i.id = any(@item_ids::uuid[]) and i.hidden_at is null
+on conflict (list_id, source, external_id) where external_id is not null do nothing
+returning id;

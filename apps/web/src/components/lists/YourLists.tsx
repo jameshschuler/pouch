@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { ErrorState } from "#/components/shared/ErrorState";
 import { Button } from "#/components/ui/button";
 import { listsQuery } from "#/lib/queries";
+import { ImportListDialog } from "./ImportListDialog";
 import { ListCard } from "./ListCard";
 import { ListCardsSkeleton } from "./ListCardsSkeleton";
 import { ListsEmptyState } from "./ListsEmptyState";
@@ -16,14 +17,23 @@ export function YourLists() {
 			<div className="flex items-center justify-between gap-3">
 				<h1 className="text-lg font-semibold">Your lists</h1>
 				{lists && lists.length > 0 && (
-					<NewListDialog
-						trigger={
-							<Button size="sm">
-								<Plus data-icon="inline-start" />
-								New list
-							</Button>
-						}
-					/>
+					<div className="flex items-center gap-2">
+						<ImportListDialog
+							trigger={
+								<Button variant="outline" size="sm">
+									Import
+								</Button>
+							}
+						/>
+						<NewListDialog
+							trigger={
+								<Button size="sm">
+									<Plus data-icon="inline-start" />
+									New list
+								</Button>
+							}
+						/>
+					</div>
 				)}
 			</div>
 			{lists ? (

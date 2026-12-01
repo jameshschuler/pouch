@@ -1,5 +1,7 @@
 import type { Item, ListType, MemberRole } from "#/types/api";
 
+export const maxListTitleLength = 100;
+
 export function formatItemCount(count: number): string {
 	return count === 1 ? "1 item" : `${count} items`;
 }

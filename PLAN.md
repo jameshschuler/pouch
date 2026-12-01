@@ -179,6 +179,10 @@ The real use is managing my baby's books. Keep everything as simple as that need
   - The web app calls Open Library directly. No Go endpoint, no caching.
   - Save the work (the book), not a specific edition. Show an ISBN when there is one. The same work can't be added to a list twice.
 - **Bought mark:** anyone with the share link can mark an item as bought, or undo it. It's one `bought_at` time on the item. Everyone sees it, the owner too, and bought items move to a "Bought" section at the bottom.
+- **Export, import and copy:**
+  - Any member can export a list as CSV from the ⋯ menu. The columns are Title, Authors, Year, ISBN, Link, Note, Bought, Open Library work and Cover.
+  - "Import" on Your lists makes a new list from a CSV. Only Title is required, columns can be in any order, and the list type is guessed from the columns. The whole import is one transaction, and a bad row rejects it with the row number.
+  - "Copy items" copies chosen items to another list of the same type that you're a member of. Books already on the target list are skipped, and bought marks aren't copied.
 - **Where to buy:** no store links. Givers buy wherever they like, using the title, author and ISBN shown.
 - **No prices for books.** Budgets don't apply to book lists.
 - No accounts needed, as with the rest of the app.
@@ -205,6 +209,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 11. **Bought mark:** mark an item as bought and undo it, from the share page.
 12. **Roles:** viewer and collaborator links from the Share dialog.
 13. **ISBN and hand-added books:** show an ISBN on books, and add books Open Library doesn't have.
+14. **Export, import and copy:** CSV export and import, and copying items between lists of the same type.
 
 ## Phases
 
