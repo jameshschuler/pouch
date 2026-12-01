@@ -1,6 +1,13 @@
-import { EllipsisIcon, LinkIcon, Trash2Icon } from "lucide-react";
+import {
+	CopyIcon,
+	DownloadIcon,
+	EllipsisIcon,
+	LinkIcon,
+	Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { EditLinkDialog } from "#/components/edit-links/EditLinkDialog";
+import { CopyItemsDialog } from "#/components/items/CopyItemsDialog";
 import { Button } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -9,18 +16,14 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { downloadText } from "#/lib/download";
+import { csvFileName, itemsToCsv } from "#/lib/transfer";
 import type { List } from "#/types/api";
 import { DeleteListDialog } from "./DeleteListDialog";
 
-type OpenDialog = "edit-link" | "delete" | null;
+type OpenDialog = "edit-link" | "copy" | "delete" | null;
 
-export function ListActionsMenu({
-	list,
-	editToken,
-}: {
-	list: List;
-	editToken: string;
-}) {
+export function ListActionsMenu({ list }: { list: List }) {
 	const [dialog, setDialog] = useState<OpenDialog>(null);
 	const closeOn = (open: boolean) => {
 		if (!open) {
@@ -39,25 +42,55 @@ export function ListActionsMenu({
 					<EllipsisIcon />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-44">
-					<DropdownMenuItem onClick={() => setDialog("edit-link")}>
-						<LinkIcon />
-						Edit link
-					</DropdownMenuItem>
-					<DropdownMenuSeparator />
 					<DropdownMenuItem
-						variant="destructive"
-						onClick={() => setDialog("delete")}
+						onClick={() =>
+							downloadText(
+								csvFileName(list.title),
+								itemsToCsv(list.items),
+								"text/csv",
+							)
+						}
 					>
-						<Trash2Icon />
-						Delete
+						<DownloadIcon />
+						Export CSV
 					</DropdownMenuItem>
+					<DropdownMenuItem
+						disabled={list.items.length === 0}
+						onClick={() => setDialog("copy")}
+					>
+						<CopyIcon />
+						Copy items
+					</DropdownMenuItem>
+					{list.editToken && (
+						<DropdownMenuItem onClick={() => setDialog("edit-link")}>
+							<LinkIcon />
+							Edit link
+						</DropdownMenuItem>
+					)}
+					{list.role === "owner" && (
+						<>
+							<DropdownMenuSeparator />
+							<DropdownMenuItem
+								variant="destructive"
+								onClick={() => setDialog("delete")}
+							>
+								<Trash2Icon />
+								Delete
+							</DropdownMenuItem>
+						</>
+					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<EditLinkDialog
-				editToken={editToken}
-				open={dialog === "edit-link"}
-				onOpenChange={closeOn}
-			/>
+			{list.editToken && (
+				<EditLinkDialog
+					editToken={list.editToken}
+					open={dialog === "edit-link"}
+					onOpenChange={closeOn}
+				/>
+			)}
+			{dialog === "copy" && (
+				<CopyItemsDialog list={list} open onOpenChange={closeOn} />
+			)}
 			<DeleteListDialog
 				list={list}
 				open={dialog === "delete"}

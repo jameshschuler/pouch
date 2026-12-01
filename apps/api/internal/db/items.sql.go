@@ -11,6 +11,47 @@ import (
 	"github.com/google/uuid"
 )
 
+const copyItems = `-- name: CopyItems :many
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
+select $1, $2, i.source, i.external_id, i.title, i.authors, i.published_year, i.isbn, i.image_url, i.url, i.notes
+from pouch.items i
+where i.list_id = $3 and i.id = any($4::uuid[]) and i.hidden_at is null
+on conflict (list_id, source, external_id) where external_id is not null do nothing
+returning id
+`
+
+type CopyItemsParams struct {
+	TargetListID uuid.UUID   `json:"targetListId"`
+	UserID       *uuid.UUID  `json:"userId"`
+	SourceListID uuid.UUID   `json:"sourceListId"`
+	ItemIds      []uuid.UUID `json:"itemIds"`
+}
+
+func (q *Queries) CopyItems(ctx context.Context, arg CopyItemsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copyItems,
+		arg.TargetListID,
+		arg.UserID,
+		arg.SourceListID,
+		arg.ItemIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createItem = `-- name: CreateItem :one
 insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)

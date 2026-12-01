@@ -27,6 +27,8 @@ type ListStore interface {
 	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
 	SetItemBought(ctx context.Context, arg db.SetItemBoughtParams) (db.Item, error)
+	CopyItems(ctx context.Context, arg db.CopyItemsParams) ([]uuid.UUID, error)
+	ImportList(ctx context.Context, list db.CreateListParams, items []db.CreateItemParams) (db.CreateListRow, error)
 }
 
 type Server struct {
@@ -56,9 +58,11 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 			r.Get("/me", getMe)
 			r.Get("/lists", handle(s.listLists))
 			r.Post("/lists", handle(s.createList))
+			r.Post("/lists/import", handle(s.importList))
 			r.Get("/lists/{slug}", handle(s.getList))
 			r.Delete("/lists/{slug}", handle(s.deleteList))
 			r.Post("/lists/{slug}/items", handle(s.createItem))
+			r.Post("/lists/{slug}/items/copy", handle(s.copyItems))
 			r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
 			r.Post("/edit-links/open", handle(s.openLink(db.MemberRoleOwner, "edit link not found")))
 			r.Post("/collaborator-links/open", handle(s.openLink(db.MemberRoleEditor, "collaborator link not found")))

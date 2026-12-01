@@ -30,9 +30,7 @@ export function ListDetail({ slug }: { slug: string }) {
 						<div className="flex flex-wrap items-center gap-2">
 							<AddItemDialog list={list} />
 							<ShareDialog list={list} />
-							{list.editToken && (
-								<ListActionsMenu list={list} editToken={list.editToken} />
-							)}
+							<ListActionsMenu list={list} />
 						</div>
 					</div>
 					<ItemList
