@@ -9,9 +9,7 @@ export function SharedList({ slug }: { slug: string }) {
 	return (
 		<section className="flex flex-col gap-4">
 			<div className="flex min-w-0 flex-col gap-0.5">
-				<h1 className="truncate font-heading text-xl font-bold">
-					{list.title}
-				</h1>
+				<h1 className="truncate text-xl font-bold">{list.title}</h1>
 				<p className="text-sm text-muted-foreground tabular-nums">
 					{formatItemCount(list.items.length)}
 				</p>

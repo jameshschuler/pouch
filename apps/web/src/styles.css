@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/geist";
 @import "@fontsource-variable/nunito";
 
 @custom-variant dark (@media (prefers-color-scheme: dark));
@@ -51,8 +50,7 @@
 }
 
 @theme inline {
-  --font-sans: "Geist Variable", sans-serif;
-  --font-heading: "Nunito Variable", sans-serif;
+  --font-sans: "Nunito Variable", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
