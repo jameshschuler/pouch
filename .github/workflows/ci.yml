@@ -78,6 +78,8 @@ jobs:
           grant usage on schema pouch to anon, authenticated;
           alter default privileges in schema pouch grant all on tables to anon, authenticated;
           SQL
+      - name: Up as the admin, like an existing database
+        run: go run ./cmd/migrate up
       - name: Create the API's database login
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
@@ -85,7 +87,7 @@ jobs:
           alter role pouch_api password 'pouch_api';
           alter default privileges for role pouch_api in schema pouch grant all on tables to anon, authenticated;
           SQL
-      - name: Up
+      - name: Up as pouch_api
         run: go run ./cmd/migrate up
         env:
           DATABASE_URL: ${{ env.API_DATABASE_URL }}

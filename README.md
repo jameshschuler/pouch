@@ -42,7 +42,7 @@ Set it up once in each Supabase project:
 2. Give it a password: `alter role pouch_api password '<password>';`. A hex password (`openssl rand -hex 32`) needs no escaping in the connection URL.
 3. Point `DATABASE_URL` at it, in `apps/api/.env` and on Render. Use the pooler in session mode (port 5432) with the username `pouch_api.<project-ref>`.
 
-If step 1 fails on `auth.users` with "must be owner", Supabase isn't letting `postgres` share that table. The way out is a migration that drops the foreign keys to `auth.users`; deleting a Supabase user then no longer deletes their lists.
+If step 1 fails on `auth.users` with "must be owner", Supabase isn't letting `postgres` share that table, and the script rolls back without changing anything. The way out is a migration that drops the two foreign keys to `auth.users` (`list_members_user_id_fkey` and `items_added_by_fkey`), then running the script without its two `auth` grants. After that, deleting a Supabase user leaves their memberships and the "added by" on their items in place instead of removing them.
 
 ## Web
 
