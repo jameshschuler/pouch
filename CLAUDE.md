@@ -79,7 +79,7 @@
 - **Pass `context.Context` first** to anything that does I/O, and never store it in a struct.
 - **Prefer the standard library.** Reach for a dependency only when stdlib clearly falls short.
 - **Tests use the standard `testing` package.** Table-driven tests for many similar cases, `t.Helper()` in helpers, hand-written fakes over mocking libraries, and `go test -race` must pass.
-- **All tables live in the `pouch` schema.** Migrations are goose SQL files in `migrations/`, numbered `00001_name.sql`, each with a working `-- +goose Down`. Every new table enables row-level security and revokes all from `anon` and `authenticated`, so only the API can reach it.
+- **All tables live in the `pouch` schema.** Migrations are goose SQL files in `migrations/`, numbered `00001_name.sql`, each with a working `-- +goose Down`. Every new table enables row-level security and revokes all from `anon` and `authenticated`, so only the API can reach it. Migrations run as `pouch_api`, which owns only `pouch`: never touch another schema, except foreign keys to `auth.users (id)`.
 - **Database access goes through sqlc.** Write SQL in `internal/db/queries/` and run `sqlc generate`. Generated code is never edited by hand.
 
 ## Response Guidelines
@@ -137,7 +137,7 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 
 ### CI
 
-- `.github/workflows/ci.yml` runs on every PR and on pushes to `main`, with jobs for the API (format, lint, test with `-race`, build, and `sqlc diff` to check generated code is up to date), migrations (up, the database tests in `internal/db` against that Postgres, down to zero, back up, and a check that every `pouch` table is closed to `anon` and `authenticated`) and web (format and lint, typecheck, test, build). The `CI passed` job only succeeds when every other job does. Add any new job to both its `needs` list and its result check.
+- `.github/workflows/ci.yml` runs on every PR and on pushes to `main`, with jobs for the API (format, lint, test with `-race`, build, and `sqlc diff` to check generated code is up to date), migrations (run as `pouch_api` after `sql/api-role.sql`: up, the database tests in `internal/db` against that Postgres, down to zero, back up, and a check that every `pouch` table is closed to `anon` and `authenticated`) and web (format and lint, typecheck, test, build). The `CI passed` job only succeeds when every other job does. Add any new job to both its `needs` list and its result check.
 - Pin actions to a version tag, not `@main`.
 - Don't watch CI after opening a pull request. Share the link and move on; I'll check the results.
 

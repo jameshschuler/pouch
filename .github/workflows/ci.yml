@@ -56,6 +56,7 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable
+      API_DATABASE_URL: postgres://pouch_api:pouch_api@localhost:5432/postgres?sslmode=disable
     defaults:
       run:
         working-directory: apps/api
@@ -77,8 +78,19 @@ jobs:
           grant usage on schema pouch to anon, authenticated;
           alter default privileges in schema pouch grant all on tables to anon, authenticated;
           SQL
-      - name: Up
+      - name: Up as the admin, like an existing database
         run: go run ./cmd/migrate up
+      - name: Create the API's database login
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          alter role pouch_api password 'pouch_api';
+          alter default privileges for role pouch_api in schema pouch grant all on tables to anon, authenticated;
+          SQL
+      - name: Up as pouch_api
+        run: go run ./cmd/migrate up
+        env:
+          DATABASE_URL: ${{ env.API_DATABASE_URL }}
       - name: Database tests
         run: go test -race ./internal/db/
         env:
@@ -88,6 +100,8 @@ jobs:
           go run ./cmd/migrate reset
           go run ./cmd/migrate up
           go run ./cmd/migrate status
+        env:
+          DATABASE_URL: ${{ env.API_DATABASE_URL }}
       - name: Every pouch table is closed to API roles
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
