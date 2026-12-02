@@ -96,15 +96,23 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 }
 
 func validListInput(rawTitle string, listType db.ListType) (string, error) {
+	title, err := validTitle(rawTitle)
+	if err != nil {
+		return "", err
+	}
+	if !listType.Valid() {
+		return "", badRequest("type must be books or anything")
+	}
+	return title, nil
+}
+
+func validTitle(rawTitle string) (string, error) {
 	title := strings.TrimSpace(rawTitle)
 	if title == "" {
 		return "", badRequest("title is required")
 	}
 	if utf8.RuneCountInString(title) > maxTitleLength {
 		return "", badRequest("title must be 100 characters or fewer")
-	}
-	if !listType.Valid() {
-		return "", badRequest("type must be books or anything")
 	}
 	return title, nil
 }
@@ -136,6 +144,36 @@ func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("list items: %w", err)
 	}
 	httpjson.Write(w, http.StatusOK, newListDetailResponse(member, items, auth.FromContext(r.Context()).ID))
+	return nil
+}
+
+func (s *Server) renameList(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Title string `json:"title"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		return err
+	}
+	title, err := validTitle(body.Title)
+	if err != nil {
+		return err
+	}
+	member, err := s.listForMember(r)
+	if err != nil {
+		return err
+	}
+	if member.Role != db.MemberRoleOwner {
+		return forbidden("only owners can rename a list")
+	}
+	params := db.RenameListForOwnerParams{Title: title, ShareSlug: member.List.ShareSlug, UserID: auth.FromContext(r.Context()).ID}
+	list, err := s.lists.RenameListForOwner(r.Context(), params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound("list not found")
+	}
+	if err != nil {
+		return fmt.Errorf("rename list: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newListResponse(list))
 	return nil
 }
 

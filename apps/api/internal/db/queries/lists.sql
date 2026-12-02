@@ -42,5 +42,11 @@ using pouch.list_members m
 where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id
 returning l.id;
 
+-- name: RenameListForOwner :one
+update pouch.lists l set title = @title
+from pouch.list_members m
+where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
+returning l.*;
+
 -- name: GetSharedList :one
 select * from pouch.lists where share_slug = $1;

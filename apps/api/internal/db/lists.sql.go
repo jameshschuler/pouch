@@ -215,3 +215,33 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 	}
 	return items, nil
 }
+
+const renameListForOwner = `-- name: RenameListForOwner :one
+update pouch.lists l set title = $1
+from pouch.list_members m
+where l.share_slug = $2 and m.list_id = l.id and m.user_id = $3 and m.role = 'owner'
+returning l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token
+`
+
+type RenameListForOwnerParams struct {
+	Title     string    `json:"title"`
+	ShareSlug string    `json:"shareSlug"`
+	UserID    uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) RenameListForOwner(ctx context.Context, arg RenameListForOwnerParams) (List, error) {
+	row := q.db.QueryRow(ctx, renameListForOwner, arg.Title, arg.ShareSlug, arg.UserID)
+	var i List
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.ShareSlug,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EditToken,
+		&i.Type,
+		&i.CollaboratorToken,
+	)
+	return i, err
+}

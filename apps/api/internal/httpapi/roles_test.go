@@ -49,6 +49,20 @@ func TestDeleteListIsForOwnersOnly(t *testing.T) {
 	}
 }
 
+func TestRenameListIsForOwnersOnly(t *testing.T) {
+	queries := &fakeQueries{role: db.MemberRoleEditor}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPatch, srv.URL+"/api/v1/lists/"+shareSlug, `{"title":"Mine now"}`)
+
+	if status != http.StatusForbidden || body != `{"error":"only owners can rename a list"}` {
+		t.Errorf("got %d %s, want 403", status, body)
+	}
+	if queries.renameList != (db.RenameListForOwnerParams{}) {
+		t.Error("RenameListForOwner was called for an editor")
+	}
+}
+
 func TestCreateItemRecordsWhoAddedIt(t *testing.T) {
 	queries := &fakeQueries{role: db.MemberRoleEditor, listType: db.ListTypeAnything}
 	srv := newTestServerWith(t, queries)

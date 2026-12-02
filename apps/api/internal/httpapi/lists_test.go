@@ -47,6 +47,7 @@ type fakeQueries struct {
 	createErr  error
 	deleteItem db.DeleteItemForMemberParams
 	deleteList db.DeleteListForMemberParams
+	renameList db.RenameListForOwnerParams
 	boughtArgs *db.SetItemBoughtParams
 	targetType db.ListType
 	copyArgs   *db.CopyItemsParams
@@ -108,6 +109,11 @@ func (f *fakeQueries) GetSharedList(_ context.Context, slug string) (db.List, er
 		return db.List{}, f.err
 	}
 	return db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: slug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, nil
+}
+
+func (f *fakeQueries) RenameListForOwner(_ context.Context, arg db.RenameListForOwnerParams) (db.List, error) {
+	f.renameList = arg
+	return db.List{ID: listID, Title: arg.Title, Type: db.ListTypeBooks, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, f.err
 }
 
 func (f *fakeQueries) DeleteListForMember(_ context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error) {
@@ -380,5 +386,70 @@ func TestDatabaseErrorIsHidden(t *testing.T) {
 
 	if status != http.StatusInternalServerError || body != `{"error":"internal server error"}` {
 		t.Errorf("got %d %s, want 500 internal server error", status, body)
+	}
+}
+
+func TestRenameList(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPatch, srv.URL+"/api/v1/lists/"+shareSlug, `{"title":"  Theo's first birthday  "}`)
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusOK, body)
+	}
+	want := db.RenameListForOwnerParams{Title: "Theo's first birthday", ShareSlug: shareSlug, UserID: testUser.ID}
+	if queries.renameList != want {
+		t.Errorf("params = %+v, want %+v", queries.renameList, want)
+	}
+	var got listResponse
+	if err := json.Unmarshal([]byte(body), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Title != "Theo's first birthday" {
+		t.Errorf("title = %q, want the new title", got.Title)
+	}
+}
+
+func TestRenameListRejectsBadTitle(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		wantErr string
+	}{
+		{"missing title", `{}`, "title is required"},
+		{"blank title", `{"title":"   "}`, "title is required"},
+		{"title too long", `{"title":"` + strings.Repeat("a", 101) + `"}`, "title must be 100 characters or fewer"},
+		{"unknown field", `{"title":"Bedtime books","type":"anything"}`, "invalid request body"},
+		{"not json", `title=Bedtime+books`, "invalid request body"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, http.MethodPatch, srv.URL+"/api/v1/lists/"+shareSlug, tt.body)
+
+			if status != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", status, http.StatusBadRequest)
+			}
+			if want := `{"error":"` + tt.wantErr + `"}`; body != want {
+				t.Errorf("body = %s, want %s", body, want)
+			}
+			if queries.renameList != (db.RenameListForOwnerParams{}) {
+				t.Error("RenameListForOwner was called for bad input")
+			}
+		})
+	}
+}
+
+func TestRenameListNotFound(t *testing.T) {
+	srv := newTestServerWith(t, &fakeQueries{err: pgx.ErrNoRows})
+
+	status, body := do(t, http.MethodPatch, srv.URL+"/api/v1/lists/"+shareSlug, `{"title":"Bedtime books"}`)
+
+	if status != http.StatusNotFound || body != `{"error":"list not found"}` {
+		t.Errorf("got %d %s, want 404 list not found", status, body)
 	}
 }
