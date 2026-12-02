@@ -1,8 +1,15 @@
--- One-time setup: give the API its own login that owns the pouch schema and can't reach other schemas.
--- Run as postgres in the Supabase SQL editor, then set a password (see "Database login" in the README).
+-- Gives the API its own login that owns the pouch schema and can't reach other schemas.
+-- Run it as postgres in the Supabase SQL editor (see "Database login" in the README). It's safe to
+-- run again, and it must be: whatever postgres creates in pouch belongs to postgres until this
+-- script hands it over.
 begin;
 
-create role pouch_api login;
+do $$
+begin
+  if not exists (select from pg_roles where rolname = 'pouch_api') then
+    create role pouch_api login;
+  end if;
+end $$;
 
 -- Lets the current user hand pouch objects over to pouch_api.
 grant pouch_api to current_user;
@@ -30,8 +37,7 @@ begin
   end loop;
 end $$;
 
--- The only thing it needs outside pouch: linking lists, members and items to Supabase users.
-grant usage on schema auth to pouch_api;
-grant references (id) on auth.users to pouch_api;
+-- pouch_api gets nothing in auth: Supabase won't let postgres share auth.users. The foreign keys
+-- to auth.users that postgres created keep working, including what deleting a user does to them.
 
 commit;
