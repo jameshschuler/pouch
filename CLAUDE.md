@@ -139,6 +139,7 @@ There is no PR template. Use a short `## Summary` (what changed and why) and a `
 
 - `.github/workflows/ci.yml` runs on every PR and on pushes to `main`, with jobs for the API (format, lint, test with `-race`, build, and `sqlc diff` to check generated code is up to date), migrations (up, down to zero, back up, and a check that every `pouch` table is closed to `anon` and `authenticated`) and web (format and lint, typecheck, test, build). The `CI passed` job only succeeds when every other job does. Add any new job to both its `needs` list and its result check.
 - Pin actions to a version tag, not `@main`.
+- Don't watch CI after opening a pull request. Share the link and move on; I'll check the results.
 
 ### Misc
 
