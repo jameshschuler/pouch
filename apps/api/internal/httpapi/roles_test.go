@@ -44,8 +44,8 @@ func TestDeleteListIsForOwnersOnly(t *testing.T) {
 	if status != http.StatusForbidden || body != `{"error":"only owners can delete a list"}` {
 		t.Errorf("got %d %s, want 403", status, body)
 	}
-	if queries.deleteList != (db.DeleteListForMemberParams{}) {
-		t.Error("DeleteListForMember was called for an editor")
+	if queries.deleteList != (db.DeleteListForOwnerParams{}) {
+		t.Error("DeleteListForOwner was called for an editor")
 	}
 }
 

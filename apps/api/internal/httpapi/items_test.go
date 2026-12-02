@@ -244,7 +244,7 @@ func TestDeleteList(t *testing.T) {
 	if status != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d", status, http.StatusNoContent)
 	}
-	if queries.deleteList != (db.DeleteListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
+	if queries.deleteList != (db.DeleteListForOwnerParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list and the signed-in user", queries.deleteList)
 	}
 }

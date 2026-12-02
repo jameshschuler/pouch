@@ -46,7 +46,7 @@ type fakeQueries struct {
 	newItem    *db.CreateItemParams
 	createErr  error
 	deleteItem db.DeleteItemForMemberParams
-	deleteList db.DeleteListForMemberParams
+	deleteList db.DeleteListForOwnerParams
 	renameList db.RenameListForOwnerParams
 	boughtArgs *db.SetItemBoughtParams
 	targetType db.ListType
@@ -116,7 +116,7 @@ func (f *fakeQueries) RenameListForOwner(_ context.Context, arg db.RenameListFor
 	return db.List{ID: listID, Title: arg.Title, Type: db.ListTypeBooks, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, f.err
 }
 
-func (f *fakeQueries) DeleteListForMember(_ context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error) {
+func (f *fakeQueries) DeleteListForOwner(_ context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error) {
 	f.deleteList = arg
 	return listID, f.err
 }
