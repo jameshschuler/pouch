@@ -25,14 +25,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 				content: "width=device-width, initial-scale=1, viewport-fit=cover",
 			},
 			{
-				name: "theme-color",
-				content: "#ffffff",
-				media: "(prefers-color-scheme: light)",
-			},
-			{
-				name: "theme-color",
-				content: "#0a0a0a",
-				media: "(prefers-color-scheme: dark)",
+				name: "apple-mobile-web-app-title",
+				content: "Pouch",
 			},
 			{
 				title: "Pouch",
@@ -43,6 +37,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 				rel: "stylesheet",
 				href: appCss,
 			},
+			{ rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+			{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+			{ rel: "manifest", href: "/manifest.webmanifest" },
 		],
 	}),
 	shellComponent: RootDocument,
@@ -53,6 +51,17 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 		<html lang="en">
 			<head>
 				<HeadContent />
+				{/* Outside head(), which keeps only one meta tag per name. */}
+				<meta
+					name="theme-color"
+					content="#fdf6eb"
+					media="(prefers-color-scheme: light)"
+				/>
+				<meta
+					name="theme-color"
+					content="#18120f"
+					media="(prefers-color-scheme: dark)"
+				/>
 			</head>
 			<body>
 				<AppHeader />
