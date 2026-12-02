@@ -72,22 +72,25 @@ jobs:
           create role anon nologin;
           create role authenticated nologin;
           create role service_role nologin;
-          create schema auth;
+          create role supabase_auth_admin nologin;
+          create schema auth authorization supabase_auth_admin;
           create table auth.users (id uuid primary key default gen_random_uuid());
-          create schema pouch;
-          grant usage on schema pouch to anon, authenticated;
-          alter default privileges in schema pouch grant all on tables to anon, authenticated;
+          alter table auth.users owner to supabase_auth_admin;
           SQL
-      - name: Up as the admin, like an existing database
-        run: go run ./cmd/migrate up
-      - name: Create the API's database login
+      - name: Set up the API's login like on Supabase
+        # Migrations up to 00007 add foreign keys to auth.users, so the admin runs them. Raise the number
+        # when a later migration adds one.
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           alter role pouch_api password 'pouch_api';
+          grant usage on schema pouch to anon, authenticated;
+          alter default privileges in schema pouch grant all on tables to anon, authenticated;
           alter default privileges for role pouch_api in schema pouch grant all on tables to anon, authenticated;
           SQL
-      - name: Up as pouch_api
+          go run ./cmd/migrate up-to 7
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+      - name: Later migrations up as pouch_api
         run: go run ./cmd/migrate up
         env:
           DATABASE_URL: ${{ env.API_DATABASE_URL }}
@@ -95,18 +98,38 @@ jobs:
         run: go test -race ./internal/db/
         env:
           POUCH_TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
-      - name: Down to zero and back up
+      - name: Foreign keys to auth.users work for pouch_api
+        run: |
+          user=00000000-0000-0000-0000-000000000001
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$user')"
+          list=$(psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA -c "insert into pouch.lists (title, type, share_slug, edit_token, collaborator_token) values ('Birthday', 'anything', 'ciSlug0001', 'ciEdit01', 'ciColl01') returning id")
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$list', '$user', 'owner')"
+          if psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$list', '00000000-0000-0000-0000-00000000dead', 'editor')"; then
+            echo "a member for a user who doesn't exist was saved"
+            exit 1
+          fi
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.items (list_id, added_by, source, title) values ('$list', '$user', 'manual', 'Lamp')"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set role supabase_auth_admin; delete from auth.users where id = '$user'"
+          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.list_members where user_id = '$user'" | grep -qx 0
+          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.items where list_id = '$list' and added_by is null" | grep -qx 1
+      - name: Down to zero and back up as the admin, then hand over again
         run: |
           go run ./cmd/migrate reset
           go run ./cmd/migrate up
           go run ./cmd/migrate status
-        env:
-          DATABASE_URL: ${{ env.API_DATABASE_URL }}
-      - name: Every pouch table is closed to API roles
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
+      - name: Everything in pouch belongs to pouch_api, and tables are closed to API roles
         run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx f
+          select exists (
+            select from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'pouch' and pg_get_userbyid(p.proowner) <> 'pouch_api'
+          );
+          SQL
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -tA <<'SQL' | grep -qx t
           select bool_and(
-            c.relrowsecurity
+            pg_get_userbyid(c.relowner) = 'pouch_api'
+            and c.relrowsecurity
             and not has_table_privilege('anon', c.oid, 'select,insert,update,delete')
             and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete')
           )

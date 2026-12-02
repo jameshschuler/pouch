@@ -34,15 +34,21 @@ All tables live in the `pouch` schema. Migrations are in `apps/api/migrations` a
 
 ### Database login
 
-The API connects as `pouch_api`, a login that owns the `pouch` schema and nothing else. It can't read or change other schemas in the same database, like `swol` or `cubby`, and outside `pouch` it can only link rows to Supabase users in `auth.users`.
+The API connects as `pouch_api`, a login that owns the `pouch` schema and nothing else. It can't read or change other schemas in the same database, like `swol` or `cubby`, including `auth`.
 
-Set it up once in each Supabase project:
+Supabase won't let `postgres` share `auth.users`, so `pouch_api` can't create foreign keys to it. The ones `postgres` created keep working: deleting a Supabase user still removes their memberships and clears "added by" on their items. Anything that adds a new one has to run as `postgres`.
 
-1. In the Supabase SQL editor, run [`apps/api/sql/api-role.sql`](apps/api/sql/api-role.sql). It creates the login, creates the `pouch` schema if it's missing, and hands everything in it to `pouch_api`.
-2. Give it a password: `alter role pouch_api password '<password>';`. A hex password (`openssl rand -hex 32`) needs no escaping in the connection URL.
-3. Point `DATABASE_URL` at it, in `apps/api/.env` and on Render. Use the pooler in session mode (port 5432) with the username `pouch_api.<project-ref>`.
+If `pouch_api` is already set up, as it is on the live project, there's nothing to do.
 
-If step 1 fails on `auth.users` with "must be owner", Supabase isn't letting `postgres` share that table, and the script rolls back without changing anything. The way out is a migration that drops the two foreign keys to `auth.users` (`list_members_user_id_fkey` and `items_added_by_fkey`), then running the script without its two `auth` grants. After that, deleting a Supabase user leaves their memberships and the "added by" on their items in place instead of removing them.
+New Supabase project:
+
+1. In the Supabase SQL editor, run [`apps/api/sql/api-role.sql`](apps/api/sql/api-role.sql). It creates the login and the `pouch` schema.
+2. Run the migrations as `postgres` (`go run ./cmd/migrate up` from `apps/api`). Several of them add foreign keys to `auth.users`.
+3. Run `api-role.sql` again to hand the new tables to `pouch_api`. It's safe to run any number of times.
+4. Give it a password: `alter role pouch_api password '<password>';`. A hex password (`openssl rand -hex 32`) needs no escaping in the connection URL.
+5. Point `DATABASE_URL` at it, in `apps/api/.env` and on Render. Use the pooler in session mode (port 5432) with the username `pouch_api.<project-ref>`. From then on, the API runs migrations as `pouch_api`.
+
+A later migration that adds a foreign key to `auth.users` runs as `postgres` the same way (steps 2 and 3), before deploying.
 
 ## Web
 
