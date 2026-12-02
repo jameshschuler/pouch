@@ -221,6 +221,45 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 ## Backlog
 
+- **Give the API its own database login.** The API connects as `postgres`, which can read and change every schema in the shared Supabase database, including `swol` and `cubby`. A `pouch_api` login that owns the `pouch` schema and nothing else keeps a bug or leaked password in Pouch away from the other apps' data. A new login can't touch other schemas unless someone grants it access, and Supabase's defaults only go to its own roles (`anon`, `authenticated`, `service_role`).
+  - One-time setup, run as `postgres` in the Supabase SQL editor:
+
+    ```sql
+    create role pouch_api login password '<strong password>';
+
+    -- Pouch owns its schema and everything in it.
+    alter schema pouch owner to pouch_api;
+    do $$
+    declare r record;
+    begin
+      for r in select c.relname, c.relkind from pg_class c
+               join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'pouch' and c.relkind in ('r', 'S') loop
+        execute format('alter %s pouch.%I owner to pouch_api',
+          case r.relkind when 'S' then 'sequence' else 'table' end, r.relname);
+      end loop;
+      for r in select t.typname from pg_type t
+               join pg_namespace n on n.oid = t.typnamespace
+               where n.nspname = 'pouch' and t.typtype = 'e' loop
+        execute format('alter type pouch.%I owner to pouch_api', r.typname);
+      end loop;
+      for r in select p.oid::regprocedure as fn from pg_proc p
+               join pg_namespace n on n.oid = p.pronamespace
+               where n.nspname = 'pouch' loop
+        execute format('alter function %s owner to pouch_api', r.fn);
+      end loop;
+    end $$;
+
+    -- The only thing it needs outside pouch: linking rows to Supabase users.
+    grant usage on schema auth to pouch_api;
+    grant references (id) on auth.users to pouch_api;
+    ```
+
+  - Then point `DATABASE_URL` (in `apps/api/.env` and on Render) at `pouch_api`. Through Supabase's connection pooler the username is `pouch_api.<project-ref>`.
+  - Lists, members and items reference `auth.users`, so the login needs that one grant. Supabase owns `auth.users`, and newer projects may refuse the grant ("must be owner"). If so, drop those foreign keys in a migration. The only loss is that deleting a Supabase user no longer deletes their lists automatically.
+  - Commit the setup script with a short README section, and have CI run migrations as a `pouch_api`-style login instead of `postgres`, so a migration that reaches outside `pouch` fails in CI instead of in production.
+  - Do the same for `swol` and `cubby`, each with a login that owns only its own schema.
+
 - **Scan a book's barcode to add it.** Point the phone camera at the barcode on the back of a book, look it up, and add it to a list.
   - Book barcodes are the ISBN (EAN-13, starting 978 or 979). Open Library looks it up by ISBN and gives the edition, which links to its work.
   - The list already rejects the same work twice, so scanning a book that's on the list says "already on this list" instead of adding it again.
