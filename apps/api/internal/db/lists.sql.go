@@ -69,20 +69,20 @@ func (q *Queries) CreateList(ctx context.Context, arg CreateListParams) (CreateL
 	return i, err
 }
 
-const deleteListForMember = `-- name: DeleteListForMember :one
+const deleteListForOwner = `-- name: DeleteListForOwner :one
 delete from pouch.lists l
 using pouch.list_members m
-where l.share_slug = $1 and m.list_id = l.id and m.user_id = $2
+where l.share_slug = $1 and m.list_id = l.id and m.user_id = $2 and m.role = 'owner'
 returning l.id
 `
 
-type DeleteListForMemberParams struct {
+type DeleteListForOwnerParams struct {
 	ShareSlug string    `json:"shareSlug"`
 	UserID    uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) DeleteListForMember(ctx context.Context, arg DeleteListForMemberParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, deleteListForMember, arg.ShareSlug, arg.UserID)
+func (q *Queries) DeleteListForOwner(ctx context.Context, arg DeleteListForOwnerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, deleteListForOwner, arg.ShareSlug, arg.UserID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err

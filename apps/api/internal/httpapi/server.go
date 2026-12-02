@@ -23,7 +23,7 @@ type ListStore interface {
 	GetSharedList(ctx context.Context, shareSlug string) (db.List, error)
 	JoinListByToken(ctx context.Context, arg db.JoinListByTokenParams) (string, error)
 	RenameListForOwner(ctx context.Context, arg db.RenameListForOwnerParams) (db.List, error)
-	DeleteListForMember(ctx context.Context, arg db.DeleteListForMemberParams) (uuid.UUID, error)
+	DeleteListForOwner(ctx context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error)
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
 	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)

@@ -36,10 +36,10 @@ with list as (
 )
 select share_slug from list;
 
--- name: DeleteListForMember :one
+-- name: DeleteListForOwner :one
 delete from pouch.lists l
 using pouch.list_members m
-where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id
+where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
 returning l.id;
 
 -- name: RenameListForOwner :one

@@ -185,8 +185,8 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request) error {
 	if member.Role != db.MemberRoleOwner {
 		return forbidden("only owners can delete a list")
 	}
-	params := db.DeleteListForMemberParams{ShareSlug: member.List.ShareSlug, UserID: auth.FromContext(r.Context()).ID}
-	_, err = s.lists.DeleteListForMember(r.Context(), params)
+	params := db.DeleteListForOwnerParams{ShareSlug: member.List.ShareSlug, UserID: auth.FromContext(r.Context()).ID}
+	_, err = s.lists.DeleteListForOwner(r.Context(), params)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return notFound("list not found")
 	}
