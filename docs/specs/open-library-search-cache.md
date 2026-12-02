@@ -57,7 +57,7 @@ A week is fine because results for a title barely change. One entry is about 5 K
 ## Calling Open Library
 
 - Same fields and the same 20-result limit as today.
-- `User-Agent: Pouch (<contact email>)`, as Open Library asks of apps that call it regularly.
+- `User-Agent: Pouch (<CONTACT_EMAIL>)`, as Open Library asks of apps that call it regularly, so they can reach us about traffic instead of blocking us. `CONTACT_EMAIL` is an API setting on Render.
 - An 8-second timeout. The web app keeps its own 10-second timeout.
 
 ## Parsing moves to Go
@@ -84,7 +84,3 @@ If the result shape changes later, old entries no longer match. The migration th
 - Answering a partial query from a longer cached one ("goodnigh" from "goodnight moon").
 - A rate limiter for calls to Open Library.
 - Caching covers. Browsers load them from Open Library by cover ID, which Open Library doesn't rate limit.
-
-## Open questions
-
-1. **Contact email for the `User-Agent`.** Open Library asks for one so they can reach us about traffic.

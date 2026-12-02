@@ -267,7 +267,7 @@ Small PRs, each one working end to end and under a few hundred lines.
   - The browser's built-in barcode reader (`BarcodeDetector`) isn't in Safari on iPhone, so this needs a small scanning library as a fallback.
   - Typing the ISBN by hand is the fallback when the camera can't read it.
 
-- **Read product details from pasted links with a job queue.** Fetching a shop page during the request was dropped, because Shopify and big stores answer server fetches with 429 or block them. A background job could fetch the page later, retry with backoff, and fill in the item's picture, price and description when it succeeds. The name from the link shows right away. Fetching needs the same safety rules as before: block private addresses, and limit redirects, size and time.
+- **Link previews.** Fill in a picture, name and price from a pasted shop link with a background job. See [the spec](docs/specs/link-previews.md).
 
 - **Cache Open Library searches.** Open Library often takes 2 to 5 seconds to answer a search, and sometimes much longer. Searching through the Go API with a shared cache would make repeat searches instant for everyone. The browser already keeps results for 5 minutes, but only for that one user.
   - This changes the decision that the web app calls Open Library directly.
