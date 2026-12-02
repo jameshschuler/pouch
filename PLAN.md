@@ -211,6 +211,7 @@ Small PRs, each one working end to end and under a few hundred lines.
 12. **Roles:** viewer and collaborator links from the Share dialog.
 13. **ISBN and hand-added books:** show an ISBN on books, and add books Open Library doesn't have.
 14. **Export, import and copy:** CSV export and import, and copying items between lists of the same type.
+15. **Rename a list:** owners rename a list from its ⋯ menu.
 
 ## Phases
 

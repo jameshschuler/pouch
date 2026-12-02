@@ -14,8 +14,9 @@ import { downloadText } from "#/lib/download";
 import { csvFileName, itemsToCsv } from "#/lib/transfer";
 import type { List } from "#/types/api";
 import { DeleteListDialog } from "./DeleteListDialog";
+import { RenameListDialog } from "./RenameListDialog";
 
-type OpenDialog = "edit-link" | "copy" | "delete" | null;
+type OpenDialog = "rename" | "edit-link" | "copy" | "delete" | null;
 
 export function ListActionsMenu({ list }: { list: List }) {
 	const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -36,6 +37,11 @@ export function ListActionsMenu({ list }: { list: List }) {
 					<EllipsisIcon />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end" className="w-52">
+					{list.role === "owner" && (
+						<DropdownMenuItem onClick={() => setDialog("rename")}>
+							Rename
+						</DropdownMenuItem>
+					)}
 					<DropdownMenuItem
 						onClick={() =>
 							downloadText(
@@ -77,6 +83,9 @@ export function ListActionsMenu({ list }: { list: List }) {
 					open={dialog === "edit-link"}
 					onOpenChange={closeOn}
 				/>
+			)}
+			{dialog === "rename" && (
+				<RenameListDialog list={list} onOpenChange={closeOn} />
 			)}
 			{dialog === "copy" && (
 				<CopyItemsDialog list={list} open onOpenChange={closeOn} />
