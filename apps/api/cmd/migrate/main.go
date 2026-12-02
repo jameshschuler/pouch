@@ -42,9 +42,6 @@ func run() error {
 	defer func() { _ = db.Close() }()
 
 	ctx := context.Background()
-	if _, err := db.ExecContext(ctx, "create schema if not exists pouch"); err != nil {
-		return err
-	}
 
 	locker, err := lock.NewPostgresSessionLocker()
 	if err != nil {
