@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { AppHeader } from "#/components/layout/AppHeader";
+import { themeColors, themeScript } from "#/lib/theme";
 import appCss from "../styles.css?url";
 
 interface RouterContext {
@@ -31,6 +32,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			{
 				title: "Pouch",
 			},
+			{ name: "theme-color", content: themeColors.light },
 		],
 		links: [
 			{
@@ -42,26 +44,16 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 			{ rel: "manifest", href: "/manifest.webmanifest" },
 		],
+		scripts: [{ children: themeScript }],
 	}),
 	shellComponent: RootDocument,
 });
 
 function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
-		<html lang="en">
+		<html lang="en" suppressHydrationWarning>
 			<head>
 				<HeadContent />
-				{/* Outside head(), which keeps only one meta tag per name. */}
-				<meta
-					name="theme-color"
-					content="#fdf6eb"
-					media="(prefers-color-scheme: light)"
-				/>
-				<meta
-					name="theme-color"
-					content="#18120f"
-					media="(prefers-color-scheme: dark)"
-				/>
 			</head>
 			<body>
 				<AppHeader />
