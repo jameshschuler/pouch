@@ -388,6 +388,30 @@ func TestMergeUser(t *testing.T) {
 	}
 }
 
+func TestMergeUserKeepsWhenTheyJoined(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	anonymous := d.newUser(t)
+	account := d.newUser(t)
+	list := d.newList(t, anonymous, db.ListTypeBooks)
+	joined := time.Date(2026, 3, 14, 9, 30, 0, 0, time.UTC)
+	if _, err := d.pool.Exec(ctx, "update pouch.list_members set created_at = $1 where user_id = $2", joined, anonymous); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := d.store.MergeUser(ctx, anonymous, account); err != nil {
+		t.Fatal(err)
+	}
+
+	var got time.Time
+	if err := d.pool.QueryRow(ctx, "select created_at from pouch.list_members where list_id = $1 and user_id = $2", list.ID, account).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(joined) {
+		t.Errorf("joined at %v, want %v", got, joined)
+	}
+}
+
 func TestMergeUserWithNothingToMove(t *testing.T) {
 	d := newTestDB(t)
 

@@ -2,7 +2,6 @@ import { type EmailOtpType, isAuthError } from "@supabase/supabase-js";
 import { api } from "./api";
 import { ensureSession, supabase } from "./supabase";
 
-// A new email is added to the anonymous account; an email that already has an account signs into it.
 export type LoginPath = "new-email" | "existing-account";
 
 export interface SentCode {
@@ -14,7 +13,9 @@ export const resendDelayMs = 60_000;
 
 export class ListsNotMovedError extends Error {
 	constructor(reason: string) {
-		super(`Logged in, but couldn't move this phone's lists: ${reason}`);
+		super(
+			`Logged in, but couldn't move your lists from this device: ${reason}`,
+		);
 	}
 }
 

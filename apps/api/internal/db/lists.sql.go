@@ -218,10 +218,10 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 
 const moveMemberships = `-- name: MoveMemberships :exec
 with moved as (
-  delete from pouch.list_members m where m.user_id = $2 returning m.list_id, m.role
+  delete from pouch.list_members m where m.user_id = $2 returning m.list_id, m.role, m.created_at
 )
-insert into pouch.list_members (list_id, user_id, role)
-select moved.list_id, $1, moved.role from moved
+insert into pouch.list_members (list_id, user_id, role, created_at)
+select moved.list_id, $1, moved.role, moved.created_at from moved
 on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner'
 `
 

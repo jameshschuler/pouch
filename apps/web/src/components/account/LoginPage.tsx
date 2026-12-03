@@ -1,6 +1,5 @@
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { WelcomeBanner } from "#/components/shared/WelcomeBanner";
 import { useAuthUser } from "#/hooks/useAuthUser";
 import type { SentCode } from "#/lib/login";
 import { LoginCodeForm } from "./LoginCodeForm";
@@ -22,22 +21,24 @@ export function LoginPage() {
 	}
 
 	return (
-		<div className="flex flex-col gap-6">
-			<WelcomeBanner />
-			<section className="mx-auto flex w-full max-w-sm flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-6">
-				<h1 className="text-xl font-bold">Log in</h1>
-				{sent ? (
-					<LoginCodeForm
-						key={sends}
-						sent={sent}
-						onResent={handleSent}
-						onChangeEmail={() => setSent(null)}
-						onLoggedIn={() => navigate({ to: "/" })}
-					/>
-				) : (
-					<LoginEmailForm onSent={handleSent} />
-				)}
-			</section>
-		</div>
+		<section className="mx-auto flex w-full max-w-sm flex-col gap-6 rounded-lg border border-border bg-card p-4 sm:mt-8 sm:p-6">
+			<div className="flex flex-col gap-1">
+				<h1 className="text-xl font-bold">Welcome to Pouch</h1>
+				<p className="text-muted-foreground">
+					Log in to get your lists on any device.
+				</p>
+			</div>
+			{sent ? (
+				<LoginCodeForm
+					key={sends}
+					sent={sent}
+					onResent={handleSent}
+					onChangeEmail={() => setSent(null)}
+					onLoggedIn={() => navigate({ to: "/" })}
+				/>
+			) : (
+				<LoginEmailForm onSent={handleSent} />
+			)}
+		</section>
 	);
 }

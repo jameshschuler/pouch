@@ -27,14 +27,14 @@ The free plan covers 3,000 emails a month and 100 a day, from one domain. Every 
 ### Supabase
 
 1. **Authentication → Emails → SMTP settings:** turn on custom SMTP with host `smtp.resend.com`, port `465`, username `resend`, the API key as the password, sender `login@<your domain>`, and a sender name that isn't app-specific.
-2. **Email templates:** change "Magic link" and "Change email address" to send the code instead of a link. Both are used: the first logs into an existing account, the second adds an email to an anonymous one. Keep the text neutral, since every app sends it:
+2. **Email templates:** change "Magic link or OTP" and "Change email address" to send the code instead of a link. Both are used: the first logs into an existing account, the second adds an email to an anonymous one. Keep the text neutral, since every app sends it:
 
    ```html
    <p>Your login code is <strong>{{ .Token }}</strong>.</p>
    <p>It expires in 10 minutes. If you didn't ask for it, ignore this email.</p>
    ```
 
-3. **Sign In / Providers → Email:** keep email login on, turn on **Confirm email** and **Secure email change**, and set the code length to 6 and the expiry to 600 seconds.
+3. **Sign In / Providers:** under **User Signups**, turn on **Confirm email**. Then open **Email**: keep magic links and email OTP on, turn on **Secure email change**, and set the code length to 6 and the expiry to 600 seconds.
 
    "Confirm email" is required. With it off, Supabase attaches an email to an anonymous account the moment it's asked, with no code. Anyone could then attach someone else's email to their own account, and when the real owner logs in with that email they land in the other person's account, which the other person can still use.
 4. **Rate limits:** custom SMTP raises the email limit. Set it to about 30 an hour to start, which is shared by all three apps.

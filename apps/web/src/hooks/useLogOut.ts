@@ -14,9 +14,9 @@ export function useLogOut() {
 			}
 			await ensureSession();
 		},
-		onSuccess: () => {
-			queryClient.clear();
-			navigate({ to: "/" });
+		onSuccess: async () => {
+			await navigate({ to: "/" });
+			await queryClient.resetQueries();
 		},
 	});
 }

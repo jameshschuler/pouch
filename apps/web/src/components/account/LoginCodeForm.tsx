@@ -23,6 +23,10 @@ export function LoginCodeForm({
 }: LoginCodeFormProps) {
 	const [code, setCode] = useState("");
 	const [canResend, setCanResend] = useState(false);
+	const [notMoved, setNotMoved] = useState<{
+		anonymousToken: string;
+		error: Error;
+	} | null>(null);
 	const verifyCode = useVerifyLoginCode();
 	const resend = useSendLoginCode();
 	const move = useMoveLists();
@@ -48,16 +52,18 @@ export function LoginCodeForm({
 	}
 
 	function moveInto(anonymousToken: string) {
-		move.mutate(anonymousToken, { onSuccess: onLoggedIn });
+		move.mutate(anonymousToken, {
+			onSuccess: onLoggedIn,
+			onError: (error) => setNotMoved({ anonymousToken, error }),
+		});
 	}
 
-	if (move.error && move.variables) {
-		const anonymousToken = move.variables;
+	if (notMoved) {
 		return (
 			<ListsNotMoved
-				error={move.error}
+				error={notMoved.error}
 				pending={move.isPending}
-				onRetry={() => moveInto(anonymousToken)}
+				onRetry={() => moveInto(notMoved.anonymousToken)}
 				onSkip={onLoggedIn}
 			/>
 		);

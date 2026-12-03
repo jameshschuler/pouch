@@ -83,7 +83,7 @@ describe("loginErrorMessage", () => {
 		[
 			new ListsNotMovedError("anonymous session is not valid"),
 			"code",
-			"Logged in, but couldn't move this phone's lists: anonymous session is not valid",
+			"Logged in, but couldn't move your lists from this device: anonymous session is not valid",
 		],
 	] as const)("explains %o on the %s step", (error, step, message) => {
 		expect(loginErrorMessage(error, step)).toBe(message);
@@ -192,7 +192,7 @@ describe("moveLists", () => {
 		api.mockRejectedValue(new Error("anonymous session is not valid"));
 
 		await expect(moveLists("anon-token")).rejects.toThrow(
-			"Logged in, but couldn't move this phone's lists: anonymous session is not valid",
+			"Logged in, but couldn't move your lists from this device: anonymous session is not valid",
 		);
 	});
 });
