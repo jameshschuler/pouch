@@ -6,8 +6,8 @@ import { NewListDialog } from "./NewListDialog";
 export function ListsEmptyState() {
 	return (
 		<Notice
-			title="No lists yet"
-			description="Make a list of things you'd like, then share it."
+			title="Welcome to Pouch"
+			description="Make a wishlist, then share one link with family."
 		>
 			<div className="flex flex-wrap gap-2">
 				<NewListDialog trigger={<Button>Create your first list</Button>} />

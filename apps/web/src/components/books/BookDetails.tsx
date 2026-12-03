@@ -11,9 +11,9 @@ export function BookDetails({ title, authors, year, isbn }: BookDetailsProps) {
 	const byline = formatAuthors(authors);
 	return (
 		<>
-			<p className="line-clamp-2 text-sm font-semibold">{title}</p>
+			<p className="line-clamp-2 text-base font-semibold">{title}</p>
 			{byline && (
-				<p className="truncate text-sm text-muted-foreground">{byline}</p>
+				<p className="truncate text-base text-muted-foreground">{byline}</p>
 			)}
 			{year != null && (
 				<p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">

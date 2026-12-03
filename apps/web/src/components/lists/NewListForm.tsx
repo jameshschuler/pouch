@@ -48,7 +48,7 @@ export function NewListForm() {
 				/>
 			</div>
 			<div className="flex flex-col gap-2">
-				<span id="list-type" className="text-sm font-medium">
+				<span id="list-type" className="text-base font-medium">
 					What goes in it?
 				</span>
 				<RadioGroup
@@ -66,7 +66,7 @@ export function NewListForm() {
 				</RadioGroup>
 			</div>
 			{createList.error && (
-				<p className="text-sm text-destructive">
+				<p className="text-base text-destructive">
 					Couldn't create the list: {createList.error.message}
 				</p>
 			)}

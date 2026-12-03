@@ -10,7 +10,7 @@ export function Notice({ title, description, children }: NoticeProps) {
 			<div className="flex flex-col gap-1">
 				<p className="font-bold">{title}</p>
 				{description && (
-					<p className="text-sm text-muted-foreground">{description}</p>
+					<p className="text-base text-muted-foreground">{description}</p>
 				)}
 			</div>
 			{children}

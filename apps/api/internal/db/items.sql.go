@@ -173,6 +173,20 @@ func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Ite
 	return items, nil
 }
 
+const reassignAddedBy = `-- name: ReassignAddedBy :exec
+update pouch.items set added_by = $1 where added_by = $2
+`
+
+type ReassignAddedByParams struct {
+	ToUser   *uuid.UUID `json:"toUser"`
+	FromUser *uuid.UUID `json:"fromUser"`
+}
+
+func (q *Queries) ReassignAddedBy(ctx context.Context, arg ReassignAddedByParams) error {
+	_, err := q.db.Exec(ctx, reassignAddedBy, arg.ToUser, arg.FromUser)
+	return err
+}
+
 const setItemBought = `-- name: SetItemBought :one
 update pouch.items i
 set bought_at = case when $1::boolean then coalesce(i.bought_at, now()) end

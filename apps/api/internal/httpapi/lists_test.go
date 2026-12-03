@@ -48,6 +48,7 @@ type fakeQueries struct {
 	deleteItem db.DeleteItemForMemberParams
 	deleteList db.DeleteListForOwnerParams
 	renameList db.RenameListForOwnerParams
+	merged     [2]uuid.UUID
 	boughtArgs *db.SetItemBoughtParams
 	targetType db.ListType
 	copyArgs   *db.CopyItemsParams
@@ -114,6 +115,11 @@ func (f *fakeQueries) GetSharedList(_ context.Context, slug string) (db.List, er
 func (f *fakeQueries) RenameListForOwner(_ context.Context, arg db.RenameListForOwnerParams) (db.List, error) {
 	f.renameList = arg
 	return db.List{ID: listID, Title: arg.Title, Type: db.ListTypeBooks, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, f.err
+}
+
+func (f *fakeQueries) MergeUser(_ context.Context, from, to uuid.UUID) error {
+	f.merged = [2]uuid.UUID{from, to}
+	return f.err
 }
 
 func (f *fakeQueries) DeleteListForOwner(_ context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error) {

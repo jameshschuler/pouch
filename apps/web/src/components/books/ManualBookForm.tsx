@@ -71,7 +71,7 @@ export function ManualBookForm({ slug, onAdded, onBack }: ManualBookFormProps) {
 				/>
 			</div>
 			{addItem.error && (
-				<p className="text-sm text-destructive">
+				<p className="text-base text-destructive">
 					Couldn't add it: {addItem.error.message}
 				</p>
 			)}

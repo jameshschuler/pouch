@@ -23,7 +23,7 @@ Nobody has to make an account until a feature can't work without one.
 - The share link and the edit link must be hard to mix up. Security isn't a big concern for now, so this is just about avoiding mistakes:
   - The main "Share" button only ever copies the share link (`/l/k3x9Qa`).
   - The edit link lives behind its own link icon, and looks different (`/edit/<8 characters>`).
-- Offer an email or Google sign-in at moments where it helps, never as a wall.
+- Offer login with an emailed code at moments where it helps, never as a wall. Google can come later.
 - Signing up later keeps everything. Supabase links the anonymous user to the new account.
 
 Only these need an account:
@@ -144,7 +144,7 @@ The remaining budget is `list.budget` minus the sum of `claim.amount`, so it isn
 - **API:** Go with Chi, kept separate from the web app so a mobile app can use it later. It checks Supabase login tokens (JWTs) and talks to Supabase Postgres.
 - **Database and auth:** Supabase.
   - Google and a one-time email code. No passwords.
-  - Apple when the iOS app is built. Apple requires a privacy-focused sign-in option if the app offers Google.
+  - Apple when the iOS app is built. Apple requires a privacy-focused login option if the app offers Google.
   - Anonymous sign-in by default for everyone.
   - Row-level security is on for every table, with no rules. The browser's public Supabase key can't read anything, so only the Go API reaches the data. All permission checks live in Go.
   - The API connects as `pouch_api`, which owns the `pouch` schema and can't touch other apps' schemas in the same database. The README has the one-time setup.
@@ -166,7 +166,7 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Screens:**
   - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
   - **List** (`/lists/:slug`): the title and the items, in one column on every screen. Bought items sit in their own "Bought" section at the bottom. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access.
-  - **Share page** (`/l/:slug`): the read-only list for givers. Anyone with the link can open it without signing in. It's rendered on the server, so chat apps show the title, item count and the newest item's picture in their link preview. The list page's Share button copies this link.
+  - **Share page** (`/l/:slug`): the read-only list for givers. Anyone with the link can open it without logging in. It's rendered on the server, so chat apps show the title, item count and the newest item's picture in their link preview. The list page's Share button copies this link.
 - **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
 - **Ready for PWA now:** `viewport-fit=cover`, padding for the notch and home bar (`env(safe-area-inset-*)`), and a `theme-color` for light and dark.
 - **PWA later**, as its own PR: web manifest, icons, Apple meta tags, and an offline fallback page.
@@ -213,12 +213,13 @@ Small PRs, each one working end to end and under a few hundred lines.
 13. **ISBN and hand-added books:** show an ISBN on books, and add books Open Library doesn't have.
 14. **Export, import and copy:** CSV export and import, and copying items between lists of the same type.
 15. **Rename a list:** owners rename a list from its ⋯ menu.
+16. **Email login:** save lists to an account with an emailed code, and move a phone's anonymous lists into it.
 
 ## Phases
 
-1. **Books (MVP):** anonymous sessions and the private edit link, Open Library search, list types, share link, givers mark items as bought.
+1. **Books (MVP):** anonymous sessions and the private edit link, login with an emailed code ([spec](docs/specs/email-login.md)), Open Library search, list types, share link, givers mark items as bought.
 2. **Gift lists for anything:** link previews and prices, quantity, budgets, group gifts, claims with the surprise rule, and a claim rate limit.
-3. **Sharing:** members and roles with invite links, signing up from an anonymous session, recipients and shipping addresses, notifications, event dates.
+3. **Sharing:** members and roles with invite links, recipients and shipping addresses, notifications, event dates.
 4. **AI:** adding items from free text, MCP server.
 
 ## Backlog

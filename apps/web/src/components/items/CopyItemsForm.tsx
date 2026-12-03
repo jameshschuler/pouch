@@ -76,7 +76,7 @@ export function CopyItemsForm({ list, targets, onCopied }: CopyItemsFormProps) {
 				))}
 			</ul>
 			{copyItems.error && (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-base text-destructive">
 					Couldn't copy: {copyItems.error.message}
 				</p>
 			)}

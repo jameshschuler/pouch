@@ -50,3 +50,11 @@ returning l.*;
 
 -- name: GetSharedList :one
 select * from pouch.lists where share_slug = $1;
+
+-- name: MoveMemberships :exec
+with moved as (
+  delete from pouch.list_members m where m.user_id = @from_user returning m.list_id, m.role, m.created_at
+)
+insert into pouch.list_members (list_id, user_id, role, created_at)
+select moved.list_id, @to_user, moved.role, moved.created_at from moved
+on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner';

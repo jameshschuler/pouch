@@ -32,6 +32,10 @@ golangci-lint run ./...
 
 All tables live in the `pouch` schema. Migrations are in `apps/api/migrations` and run each time the API starts, before the server.
 
+### Login emails
+
+Logging in with an emailed code needs a one-time Resend and Supabase setup, shared by every app in the Supabase project. The steps are in [docs/specs/email-login.md](docs/specs/email-login.md#one-time-setup-shared-by-every-app-in-the-supabase-project). "Confirm email" must be on.
+
 ### Database login
 
 The API connects as `pouch_api`, a login that owns the `pouch` schema and nothing else. It can't read or change other schemas in the same database, like `swol` or `cubby`, including `auth`.

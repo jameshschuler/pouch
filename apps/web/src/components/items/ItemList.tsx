@@ -33,7 +33,9 @@ export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
 			)}
 			{bought.length > 0 && (
 				<section className="flex flex-col gap-3">
-					<h2 className="text-sm font-medium text-muted-foreground">Bought</h2>
+					<h2 className="text-base font-medium text-muted-foreground">
+						Bought
+					</h2>
 					<ItemCards
 						label="Bought"
 						items={bought}
