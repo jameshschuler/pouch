@@ -30,3 +30,6 @@ from pouch.items i
 where i.list_id = @source_list_id and i.id = any(@item_ids::uuid[]) and i.hidden_at is null
 on conflict (list_id, source, external_id) where external_id is not null do nothing
 returning id;
+
+-- name: ReassignAddedBy :exec
+update pouch.items set added_by = @to_user where added_by = @from_user;

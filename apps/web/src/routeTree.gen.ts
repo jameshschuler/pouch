@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as HealthRouteImport } from './routes/health'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as EditTokenRouteImport } from './routes/edit/$token'
 import { Route as JoinTokenRouteImport } from './routes/join/$token'
 import { Route as LSlugRouteImport } from './routes/l/$slug'
@@ -24,6 +25,11 @@ const IndexRoute = IndexRouteImport.update({
 const HealthRoute = HealthRouteImport.update({
   id: '/health',
   path: '/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EditTokenRoute = EditTokenRouteImport.update({
@@ -50,6 +56,7 @@ const ListsSlugRoute = ListsSlugRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
+  '/login': typeof LoginRoute
   '/edit/$token': typeof EditTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/l/$slug': typeof LSlugRoute
@@ -58,6 +65,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
+  '/login': typeof LoginRoute
   '/edit/$token': typeof EditTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/l/$slug': typeof LSlugRoute
@@ -67,6 +75,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/health': typeof HealthRoute
+  '/login': typeof LoginRoute
   '/edit/$token': typeof EditTokenRoute
   '/join/$token': typeof JoinTokenRoute
   '/l/$slug': typeof LSlugRoute
@@ -77,6 +86,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/health'
+    | '/login'
     | '/edit/$token'
     | '/join/$token'
     | '/l/$slug'
@@ -85,6 +95,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/health'
+    | '/login'
     | '/edit/$token'
     | '/join/$token'
     | '/l/$slug'
@@ -93,6 +104,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/health'
+    | '/login'
     | '/edit/$token'
     | '/join/$token'
     | '/l/$slug'
@@ -102,6 +114,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   HealthRoute: typeof HealthRoute
+  LoginRoute: typeof LoginRoute
   EditTokenRoute: typeof EditTokenRoute
   JoinTokenRoute: typeof JoinTokenRoute
   LSlugRoute: typeof LSlugRoute
@@ -122,6 +135,13 @@ declare module '@tanstack/react-router' {
       path: '/health'
       fullPath: '/health'
       preLoaderRoute: typeof HealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/edit/$token': {
@@ -158,6 +178,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   HealthRoute: HealthRoute,
+  LoginRoute: LoginRoute,
   EditTokenRoute: EditTokenRoute,
   JoinTokenRoute: JoinTokenRoute,
   LSlugRoute: LSlugRoute,

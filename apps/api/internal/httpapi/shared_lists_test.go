@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -8,10 +9,15 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jameshschuler/pouch/apps/api/internal/auth"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 )
 
 type rejectingAuthenticator struct{}
+
+func (rejectingAuthenticator) Verify(context.Context, string) (auth.User, error) {
+	return auth.User{}, auth.ErrInvalidToken
+}
 
 func (rejectingAuthenticator) Middleware(http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

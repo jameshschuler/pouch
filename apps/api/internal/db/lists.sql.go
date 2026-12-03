@@ -216,6 +216,25 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 	return items, nil
 }
 
+const moveMemberships = `-- name: MoveMemberships :exec
+with moved as (
+  delete from pouch.list_members m where m.user_id = $2 returning m.list_id, m.role
+)
+insert into pouch.list_members (list_id, user_id, role)
+select moved.list_id, $1, moved.role from moved
+on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner'
+`
+
+type MoveMembershipsParams struct {
+	ToUser   uuid.UUID `json:"toUser"`
+	FromUser uuid.UUID `json:"fromUser"`
+}
+
+func (q *Queries) MoveMemberships(ctx context.Context, arg MoveMembershipsParams) error {
+	_, err := q.db.Exec(ctx, moveMemberships, arg.ToUser, arg.FromUser)
+	return err
+}
+
 const renameListForOwner = `-- name: RenameListForOwner :one
 update pouch.lists l set title = $1
 from pouch.list_members m

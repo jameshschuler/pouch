@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,7 +15,20 @@ import (
 const allowedOrigin = "http://localhost:3000"
 
 type fakeAuthenticator struct {
-	user auth.User
+	user   auth.User
+	tokens map[string]auth.User
+	err    error
+}
+
+func (f fakeAuthenticator) Verify(_ context.Context, token string) (auth.User, error) {
+	if f.err != nil {
+		return auth.User{}, f.err
+	}
+	user, ok := f.tokens[token]
+	if !ok {
+		return auth.User{}, auth.ErrInvalidToken
+	}
+	return user, nil
 }
 
 func (f fakeAuthenticator) Middleware(next http.Handler) http.Handler {

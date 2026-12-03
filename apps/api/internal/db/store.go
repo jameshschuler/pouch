@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -35,4 +36,23 @@ func (s *Store) ImportList(ctx context.Context, list CreateListParams, items []C
 		}
 	}
 	return created, tx.Commit(ctx)
+}
+
+// MergeUser moves everything one user belongs to onto another: list memberships, keeping the higher
+// role where both are members, and the items they added.
+func (s *Store) MergeUser(ctx context.Context, from, to uuid.UUID) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.WithTx(tx)
+	if err := q.MoveMemberships(ctx, MoveMembershipsParams{FromUser: from, ToUser: to}); err != nil {
+		return fmt.Errorf("move memberships: %w", err)
+	}
+	if err := q.ReassignAddedBy(ctx, ReassignAddedByParams{ToUser: &to, FromUser: &from}); err != nil {
+		return fmt.Errorf("reassign items: %w", err)
+	}
+	return tx.Commit(ctx)
 }

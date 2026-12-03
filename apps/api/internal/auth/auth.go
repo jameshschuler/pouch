@@ -21,7 +21,8 @@ type User struct {
 
 type contextKey struct{}
 
-var errInvalidToken = errors.New("invalid token")
+// ErrInvalidToken means Supabase rejected the token: it is malformed, expired or signed out.
+var ErrInvalidToken = errors.New("invalid token")
 
 type Supabase struct {
 	userURL        string
@@ -45,11 +46,11 @@ func (s *Supabase) Middleware(next http.Handler) http.Handler {
 			return
 		}
 
-		user, err := s.user(r.Context(), token)
+		user, err := s.Verify(r.Context(), token)
 		if errors.Is(err, context.Canceled) {
 			return
 		}
-		if errors.Is(err, errInvalidToken) {
+		if errors.Is(err, ErrInvalidToken) {
 			httpjson.Error(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -63,7 +64,7 @@ func (s *Supabase) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Supabase) user(ctx context.Context, token string) (User, error) {
+func (s *Supabase) Verify(ctx context.Context, token string) (User, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.userURL, nil)
 	if err != nil {
 		return User{}, err
@@ -80,7 +81,7 @@ func (s *Supabase) user(ctx context.Context, token string) (User, error) {
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusUnauthorized, http.StatusForbidden:
-		return User{}, errInvalidToken
+		return User{}, ErrInvalidToken
 	default:
 		return User{}, fmt.Errorf("supabase returned %d", res.StatusCode)
 	}

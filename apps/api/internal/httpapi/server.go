@@ -8,12 +8,14 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 	"github.com/google/uuid"
+	"github.com/jameshschuler/pouch/apps/api/internal/auth"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpjson"
 )
 
 type Authenticator interface {
 	Middleware(http.Handler) http.Handler
+	Verify(ctx context.Context, token string) (auth.User, error)
 }
 
 type ListStore interface {
@@ -30,14 +32,16 @@ type ListStore interface {
 	SetItemBought(ctx context.Context, arg db.SetItemBoughtParams) (db.Item, error)
 	CopyItems(ctx context.Context, arg db.CopyItemsParams) ([]uuid.UUID, error)
 	ImportList(ctx context.Context, list db.CreateListParams, items []db.CreateItemParams) (db.CreateListRow, error)
+	MergeUser(ctx context.Context, from, to uuid.UUID) error
 }
 
 type Server struct {
 	lists ListStore
+	auth  Authenticator
 }
 
 func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []string) http.Handler {
-	s := &Server{lists: lists}
+	s := &Server{lists: lists, auth: authenticator}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -57,6 +61,7 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 		r.Group(func(r chi.Router) {
 			r.Use(authenticator.Middleware)
 			r.Get("/me", getMe)
+			r.Post("/me/merge", handle(s.mergeUser))
 			r.Get("/lists", handle(s.listLists))
 			r.Post("/lists", handle(s.createList))
 			r.Post("/lists/import", handle(s.importList))

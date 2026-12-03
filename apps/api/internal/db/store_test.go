@@ -339,3 +339,59 @@ func TestItemChangesUpdateTheList(t *testing.T) {
 		})
 	})
 }
+
+func TestMergeUser(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	anonymous := d.newUser(t)
+	account := d.newUser(t)
+
+	onlyAnonymous := d.newList(t, anonymous, db.ListTypeBooks)
+	anonymousOwnsAccountCollaborates := d.newList(t, anonymous, db.ListTypeAnything)
+	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: anonymousOwnsAccountCollaborates.CollaboratorToken, UserID: account}); err != nil {
+		t.Fatal(err)
+	}
+	accountOwnsAnonymousCollaborates := d.newList(t, account, db.ListTypeAnything)
+	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: accountOwnsAnonymousCollaborates.CollaboratorToken, UserID: anonymous}); err != nil {
+		t.Fatal(err)
+	}
+	item := d.addItem(t, accountOwnsAnonymousCollaborates.ID, anonymous, "Wooden stacking rings", nil)
+
+	if err := d.store.MergeUser(ctx, anonymous, account); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name string
+		list db.CreateListRow
+		want db.MemberRole
+	}{
+		{"a list only the anonymous user had", onlyAnonymous, db.MemberRoleOwner},
+		{"the higher role wins", anonymousOwnsAccountCollaborates, db.MemberRoleOwner},
+		{"the account keeps its own higher role", accountOwnsAnonymousCollaborates, db.MemberRoleOwner},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if role := d.roleOf(t, tt.list, account); role != tt.want {
+				t.Errorf("role = %q, want %q", role, tt.want)
+			}
+		})
+	}
+
+	lists, err := d.store.ListListsForMember(ctx, anonymous)
+	if err != nil || len(lists) != 0 {
+		t.Errorf("anonymous user still on %d lists (%v), want none", len(lists), err)
+	}
+	items, err := d.store.ListItemsForList(ctx, accountOwnsAnonymousCollaborates.ID)
+	if err != nil || len(items) != 1 || items[0].ID != item.ID || items[0].AddedBy == nil || *items[0].AddedBy != account {
+		t.Errorf("item added by = %v (%v), want the account", items, err)
+	}
+}
+
+func TestMergeUserWithNothingToMove(t *testing.T) {
+	d := newTestDB(t)
+
+	if err := d.store.MergeUser(context.Background(), d.newUser(t), d.newUser(t)); err != nil {
+		t.Errorf("err = %v, want nil", err)
+	}
+}
