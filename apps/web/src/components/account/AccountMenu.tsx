@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { CircleUserIcon } from "lucide-react";
 import { Button, buttonVariants } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -31,8 +32,10 @@ export function AccountMenu() {
 
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
-				Account
+			<DropdownMenuTrigger
+				render={<Button variant="ghost" size="icon-sm" aria-label="Account" />}
+			>
+				<CircleUserIcon />
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-60">
 				<DropdownMenuGroup>
