@@ -77,12 +77,12 @@ export function ImportListForm() {
 					onChange={(event) => handleFile(event.target.files?.[0])}
 				/>
 				{fileError && (
-					<p role="alert" className="text-sm text-destructive">
+					<p role="alert" className="text-base text-destructive">
 						{fileError}
 					</p>
 				)}
 				{rows && (
-					<p className="text-sm text-muted-foreground tabular-nums">
+					<p className="text-base text-muted-foreground tabular-nums">
 						{formatItemCount(rows.length)} found
 					</p>
 				)}
@@ -101,7 +101,7 @@ export function ImportListForm() {
 						/>
 					</div>
 					<div className="flex flex-col gap-2">
-						<span id="import-type" className="text-sm font-medium">
+						<span id="import-type" className="text-base font-medium">
 							What goes in it?
 						</span>
 						<RadioGroup
@@ -121,7 +121,7 @@ export function ImportListForm() {
 				</>
 			)}
 			{importList.error && (
-				<p role="alert" className="text-sm text-destructive">
+				<p role="alert" className="text-base text-destructive">
 					Couldn't import it: {importList.error.message}
 				</p>
 			)}

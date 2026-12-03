@@ -45,7 +45,7 @@ export function CopyItemsDialog({
 				</DialogHeader>
 				{skipped !== null ? (
 					<>
-						<p className="text-sm text-muted-foreground">
+						<p className="text-base text-muted-foreground">
 							Skipped {formatItemCount(skipped)} already on that list.
 						</p>
 						<Button
@@ -58,7 +58,7 @@ export function CopyItemsDialog({
 					</>
 				) : lists ? (
 					targets.length === 0 ? (
-						<p className="text-sm text-muted-foreground">
+						<p className="text-base text-muted-foreground">
 							You don't have another list of this type to copy to.
 						</p>
 					) : (

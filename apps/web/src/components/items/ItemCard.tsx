@@ -40,14 +40,14 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 						rel="noopener noreferrer"
 						className={cn(
 							buttonVariants({ variant: "link", size: "xs" }),
-							"h-auto justify-start self-start truncate px-0 text-sm font-normal text-muted-foreground hover:text-foreground",
+							"h-auto justify-start self-start truncate px-0 text-base font-normal text-muted-foreground hover:text-foreground",
 						)}
 					>
 						{linkHost(item.url)}
 					</a>
 				)}
 				{item.notes && (
-					<p className="text-sm break-words whitespace-pre-line text-muted-foreground">
+					<p className="text-base break-words whitespace-pre-line text-muted-foreground">
 						{item.notes}
 					</p>
 				)}

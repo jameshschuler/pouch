@@ -42,7 +42,7 @@ export function ConfirmDialog({
 					<AlertDialogDescription>{description}</AlertDialogDescription>
 				</AlertDialogHeader>
 				{error && (
-					<p className="text-sm text-destructive">
+					<p className="text-base text-destructive">
 						Something went wrong: {error.message}
 					</p>
 				)}

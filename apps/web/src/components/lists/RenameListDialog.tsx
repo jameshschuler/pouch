@@ -48,7 +48,7 @@ export function RenameListDialog({
 						required
 					/>
 					{renameList.error && (
-						<p className="text-sm text-destructive">
+						<p className="text-base text-destructive">
 							Couldn't rename the list: {renameList.error.message}
 						</p>
 					)}

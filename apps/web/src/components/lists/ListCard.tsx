@@ -11,7 +11,7 @@ export function ListCard({ list }: { list: ListSummary }) {
 				params={{ slug: list.shareSlug }}
 				className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-4 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 			>
-				<span className="truncate text-sm font-semibold">{list.title}</span>
+				<span className="truncate text-base font-semibold">{list.title}</span>
 				<span className="text-xs text-muted-foreground tabular-nums">
 					{listTypes[list.type].label} · {formatItemCount(list.itemCount)}
 				</span>
