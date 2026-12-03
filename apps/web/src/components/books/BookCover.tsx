@@ -1,6 +1,6 @@
 export function BookCover({ url }: { url?: string }) {
 	if (!url) {
-		return <div className="h-18 w-12 shrink-0 rounded-sm bg-muted" />;
+		return <div className="h-18 w-12 shrink-0 rounded-xs bg-muted" />;
 	}
 	return (
 		<img
@@ -9,7 +9,7 @@ export function BookCover({ url }: { url?: string }) {
 			loading="lazy"
 			width={48}
 			height={72}
-			className="h-18 w-12 shrink-0 rounded-sm bg-muted object-cover"
+			className="h-18 w-12 shrink-0 rounded-xs bg-muted object-cover"
 		/>
 	);
 }
