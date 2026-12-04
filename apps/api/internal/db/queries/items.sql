@@ -16,6 +16,17 @@ where i.id = @id and l.id = i.list_id and l.share_slug = @share_slug
   and (m.role = 'owner' or i.added_by = @user_id)
 returning i.id;
 
+-- name: UpdateItemForMember :one
+update pouch.items i
+set title = @title, authors = @authors, published_year = sqlc.narg(published_year), isbn = sqlc.narg(isbn),
+    url = sqlc.narg(url), notes = sqlc.narg(notes)
+from pouch.lists l, pouch.list_members m
+where i.id = @id and i.source = 'manual' and i.hidden_at is null
+  and l.id = i.list_id and l.share_slug = @share_slug
+  and m.list_id = l.id and m.user_id = @user_id
+  and (m.role = 'owner' or i.added_by = @user_id)
+returning i.*;
+
 -- name: SetItemBought :one
 update pouch.items i
 set bought_at = case when @bought::boolean then coalesce(i.bought_at, now()) end

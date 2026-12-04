@@ -124,6 +124,48 @@ func (s *Server) deleteItem(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (s *Server) updateItem(w http.ResponseWriter, r *http.Request) error {
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemID"))
+	if err != nil {
+		return notFound("item not found")
+	}
+	member, err := s.listForMember(r)
+	if err != nil {
+		return err
+	}
+	var body itemRequest
+	if err := decodeJSON(w, r, &body); err != nil {
+		return err
+	}
+	params, err := newItemParams(member.List, body)
+	if err != nil {
+		return err
+	}
+	if params.Source != db.ItemSourceManual {
+		return badRequest("only items added by hand can be edited")
+	}
+	userID := auth.FromContext(r.Context()).ID
+	item, err := s.lists.UpdateItemForMember(r.Context(), db.UpdateItemForMemberParams{
+		Title:         params.Title,
+		Authors:       params.Authors,
+		PublishedYear: params.PublishedYear,
+		ISBN:          params.ISBN,
+		URL:           params.URL,
+		Notes:         params.Notes,
+		ID:            itemID,
+		ShareSlug:     member.List.ShareSlug,
+		UserID:        userID,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound("item not found")
+	}
+	if err != nil {
+		return fmt.Errorf("update item: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newItemResponse(item, userID))
+	return nil
+}
+
 func newItemParams(list db.List, body itemRequest) (db.CreateItemParams, error) {
 	title := strings.TrimSpace(body.Title)
 	if title == "" {

@@ -106,6 +106,34 @@ export function groupByStore(items: Item[]): StoreGroup[] {
 		});
 }
 
-export function canRemoveItem(role: MemberRole, item: Item): boolean {
+export function replaceItem<T extends { items: Item[] }>(
+	list: T,
+	updated: Item,
+): T {
+	return {
+		...list,
+		items: list.items.map((item) => (item.id === updated.id ? updated : item)),
+	};
+}
+
+export function parseAuthors(text: string): string[] {
+	return text
+		.split(",")
+		.map((name) => name.trim())
+		.filter(Boolean);
+}
+
+export function submitLabel(
+	editing: boolean,
+	pending: boolean,
+	addLabel: string,
+): string {
+	if (editing) {
+		return pending ? "Saving…" : "Save";
+	}
+	return pending ? "Adding…" : addLabel;
+}
+
+export function canChangeItem(role: MemberRole, item: Item): boolean {
 	return role === "owner" || item.addedByYou;
 }

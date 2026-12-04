@@ -46,6 +46,8 @@ type fakeQueries struct {
 	newItem    *db.CreateItemParams
 	createErr  error
 	deleteItem db.DeleteItemForMemberParams
+	updateItem *db.UpdateItemForMemberParams
+	updateErr  error
 	deleteList db.DeleteListForOwnerParams
 	renameList db.RenameListForOwnerParams
 	merged     [2]uuid.UUID
@@ -169,6 +171,14 @@ func (f *fakeQueries) ImportList(_ context.Context, list db.CreateListParams, it
 func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error) {
 	f.deleteItem = arg
 	return arg.ID, f.err
+}
+
+func (f *fakeQueries) UpdateItemForMember(_ context.Context, arg db.UpdateItemForMemberParams) (db.Item, error) {
+	f.updateItem = &arg
+	if f.updateErr != nil {
+		return db.Item{}, f.updateErr
+	}
+	return db.Item{ID: arg.ID, Source: db.ItemSourceManual, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ISBN: arg.ISBN, URL: arg.URL, Notes: arg.Notes, AddedBy: &arg.UserID, CreatedAt: createdAt}, nil
 }
 
 func (f *fakeQueries) JoinListByToken(_ context.Context, arg db.JoinListByTokenParams) (string, error) {

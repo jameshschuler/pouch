@@ -50,6 +50,7 @@ export interface NewBookItem {
 	publishedYear?: number;
 	isbn?: string;
 	coverId?: number;
+	notes?: string;
 }
 
 export interface NewManualItem {

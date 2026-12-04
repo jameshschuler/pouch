@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "#/types/api";
 import {
-	canRemoveItem,
+	canChangeItem,
 	formatItemCount,
 	formatListTimes,
 	groupByStore,
 	isListType,
 	isWebLink,
 	nameFromLink,
+	parseAuthors,
+	replaceItem,
 	splitBought,
+	submitLabel,
 } from "./lists";
 
 describe("formatItemCount", () => {
@@ -178,7 +181,63 @@ describe("groupByStore", () => {
 	});
 });
 
-describe("canRemoveItem", () => {
+describe("parseAuthors", () => {
+	it.each([
+		["Margaret Wise Brown", ["Margaret Wise Brown"]],
+		[
+			"Margaret Wise Brown, Clement Hurd",
+			["Margaret Wise Brown", "Clement Hurd"],
+		],
+		[" Eric Carle ,, ", ["Eric Carle"]],
+		["", []],
+	])("reads %j as %j", (text, authors) => {
+		expect(parseAuthors(text)).toEqual(authors);
+	});
+});
+
+describe("replaceItem", () => {
+	const item = (id: string, title: string): Item => ({
+		id,
+		source: "manual",
+		workId: null,
+		title,
+		authors: [],
+		publishedYear: null,
+		isbn: null,
+		imageUrl: null,
+		url: null,
+		store: null,
+		notes: null,
+		boughtAt: null,
+		addedByYou: false,
+		createdAt: "2026-11-28T09:30:00Z",
+	});
+
+	it("swaps in the updated item and keeps the rest", () => {
+		const list = {
+			title: "Birthday",
+			items: [item("a", "Rings"), item("b", "Blocks")],
+		};
+
+		expect(replaceItem(list, item("b", "Wooden blocks"))).toEqual({
+			title: "Birthday",
+			items: [item("a", "Rings"), item("b", "Wooden blocks")],
+		});
+	});
+});
+
+describe("submitLabel", () => {
+	it.each([
+		[false, false, "Add book"],
+		[false, true, "Adding…"],
+		[true, false, "Save"],
+		[true, true, "Saving…"],
+	])("editing %s, pending %s → %s", (editing, pending, label) => {
+		expect(submitLabel(editing, pending, "Add book")).toBe(label);
+	});
+});
+
+describe("canChangeItem", () => {
 	const item = (addedByYou: boolean): Item => ({
 		id: "item-1",
 		source: "manual",
@@ -201,7 +260,7 @@ describe("canRemoveItem", () => {
 		["owner", true, true],
 		["editor", true, true],
 		["editor", false, false],
-	] as const)("lets an %s remove an item they added: %s → %s", (role, addedByYou, want) => {
-		expect(canRemoveItem(role, item(addedByYou))).toBe(want);
+	] as const)("lets an %s change an item they added: %s → %s", (role, addedByYou, want) => {
+		expect(canChangeItem(role, item(addedByYou))).toBe(want);
 	});
 });

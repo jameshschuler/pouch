@@ -3,34 +3,56 @@ import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { useAddItem } from "#/hooks/useAddItem";
+import { useUpdateItem } from "#/hooks/useUpdateItem";
+import { parseAuthors, submitLabel } from "#/lib/lists";
+import type { Item, NewBookItem } from "#/types/api";
 
 interface ManualBookFormProps {
 	slug: string;
-	onAdded: () => void;
-	onBack: () => void;
+	item?: Item;
+	onDone: () => void;
+	onBack?: () => void;
 }
 
-export function ManualBookForm({ slug, onAdded, onBack }: ManualBookFormProps) {
-	const [title, setTitle] = useState("");
-	const [author, setAuthor] = useState("");
-	const [isbn, setIsbn] = useState("");
+export function ManualBookForm({
+	slug,
+	item,
+	onDone,
+	onBack,
+}: ManualBookFormProps) {
+	const [title, setTitle] = useState(item?.title ?? "");
+	const [author, setAuthor] = useState(item?.authors.join(", ") ?? "");
+	const [isbn, setIsbn] = useState(item?.isbn ?? "");
 	const addItem = useAddItem(slug);
+	const updateItem = useUpdateItem(slug);
+	const save = item ? updateItem : addItem;
 	const trimmedTitle = title.trim();
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (trimmedTitle === "" || addItem.isPending) {
+		if (trimmedTitle === "" || save.isPending) {
 			return;
 		}
-		const trimmedAuthor = author.trim();
-		addItem.mutate(
-			{
-				title: trimmedTitle,
-				authors: trimmedAuthor ? [trimmedAuthor] : [],
-				isbn: isbn.trim() || undefined,
-			},
-			{ onSuccess: onAdded },
-		);
+		const input: NewBookItem = {
+			title: trimmedTitle,
+			authors: parseAuthors(author),
+			isbn: isbn.trim() || undefined,
+		};
+		if (item) {
+			updateItem.mutate(
+				{
+					itemId: item.id,
+					item: {
+						...input,
+						publishedYear: item.publishedYear ?? undefined,
+						notes: item.notes ?? undefined,
+					},
+				},
+				{ onSuccess: onDone },
+			);
+		} else {
+			addItem.mutate(input, { onSuccess: onDone });
+		}
 	}
 
 	return (
@@ -70,21 +92,23 @@ export function ManualBookForm({ slug, onAdded, onBack }: ManualBookFormProps) {
 					autoComplete="off"
 				/>
 			</div>
-			{addItem.error && (
+			{save.error && (
 				<p className="text-base text-destructive">
-					Couldn't add it: {addItem.error.message}
+					Couldn't save it: {save.error.message}
 				</p>
 			)}
 			<div className="mt-auto flex flex-col-reverse gap-2 sm:mt-0 sm:flex-row sm:justify-end">
-				<Button type="button" variant="ghost" size="lg" onClick={onBack}>
-					Back to search
-				</Button>
+				{onBack && (
+					<Button type="button" variant="ghost" size="lg" onClick={onBack}>
+						Back to search
+					</Button>
+				)}
 				<Button
 					type="submit"
 					size="lg"
-					disabled={trimmedTitle === "" || addItem.isPending}
+					disabled={trimmedTitle === "" || save.isPending}
 				>
-					{addItem.isPending ? "Adding…" : "Add book"}
+					{submitLabel(Boolean(item), save.isPending, "Add book")}
 				</Button>
 			</div>
 		</form>

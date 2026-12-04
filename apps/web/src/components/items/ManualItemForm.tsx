@@ -4,19 +4,24 @@ import { Input } from "#/components/ui/input";
 import { Label } from "#/components/ui/label";
 import { Textarea } from "#/components/ui/textarea";
 import { useAddItem } from "#/hooks/useAddItem";
-import { isWebLink, nameFromLink } from "#/lib/lists";
+import { useUpdateItem } from "#/hooks/useUpdateItem";
+import { isWebLink, nameFromLink, submitLabel } from "#/lib/lists";
+import type { Item } from "#/types/api";
 
 interface ManualItemFormProps {
 	slug: string;
-	onAdded: () => void;
+	item?: Item;
+	onDone: () => void;
 }
 
-export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
-	const [title, setTitle] = useState("");
-	const [url, setUrl] = useState("");
-	const [notes, setNotes] = useState("");
+export function ManualItemForm({ slug, item, onDone }: ManualItemFormProps) {
+	const [title, setTitle] = useState(item?.title ?? "");
+	const [url, setUrl] = useState(item?.url ?? "");
+	const [notes, setNotes] = useState(item?.notes ?? "");
 	const nameFromLastLink = useRef("");
 	const addItem = useAddItem(slug);
+	const updateItem = useUpdateItem(slug);
+	const save = item ? updateItem : addItem;
 	const trimmedTitle = title.trim();
 
 	function handleUrlChange(value: string) {
@@ -31,13 +36,18 @@ export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (trimmedTitle === "" || addItem.isPending) {
+		if (trimmedTitle === "" || save.isPending) {
 			return;
 		}
-		addItem.mutate(
-			{ title: trimmedTitle, url: url.trim(), notes: notes.trim() },
-			{ onSuccess: onAdded },
-		);
+		const input = { title: trimmedTitle, url: url.trim(), notes: notes.trim() };
+		if (item) {
+			updateItem.mutate(
+				{ itemId: item.id, item: input },
+				{ onSuccess: onDone },
+			);
+		} else {
+			addItem.mutate(input, { onSuccess: onDone });
+		}
 	}
 
 	return (
@@ -77,18 +87,18 @@ export function ManualItemForm({ slug, onAdded }: ManualItemFormProps) {
 					rows={3}
 				/>
 			</div>
-			{addItem.error && (
+			{save.error && (
 				<p className="text-base text-destructive">
-					Couldn't add it: {addItem.error.message}
+					Couldn't save it: {save.error.message}
 				</p>
 			)}
 			<Button
 				type="submit"
 				size="lg"
-				disabled={trimmedTitle === "" || addItem.isPending}
+				disabled={trimmedTitle === "" || save.isPending}
 				className="mt-auto sm:mt-0 sm:self-end"
 			>
-				{addItem.isPending ? "Adding…" : "Add item"}
+				{submitLabel(Boolean(item), save.isPending, "Add item")}
 			</Button>
 		</form>
 	);
