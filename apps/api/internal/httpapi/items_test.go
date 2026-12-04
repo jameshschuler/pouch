@@ -33,7 +33,7 @@ func TestGetListIncludesItems(t *testing.T) {
 	if queries.itemsList != listID {
 		t.Errorf("items list = %s, want %s", queries.itemsList, listID)
 	}
-	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"isbn":null,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
+	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"isbn":null,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"store":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
 	if !strings.Contains(body, want) {
 		t.Errorf("body = %s, want it to contain %s", body, want)
 	}
@@ -79,6 +79,9 @@ func TestCreateManualItem(t *testing.T) {
 	if got.URL == nil || *got.URL != "https://example.com/rings" {
 		t.Errorf("url = %v, want it trimmed", got.URL)
 	}
+	if !strings.Contains(body, `"store":"example.com"`) {
+		t.Errorf("body = %s, want the store", body)
+	}
 }
 
 func TestCreateBookTrimsOpenLibraryDetails(t *testing.T) {
@@ -112,6 +115,7 @@ func TestCreateManualItemCleansLink(t *testing.T) {
 	}{
 		{"uppercase scheme", "HTTPS://Example.com/Rings", "https://Example.com/Rings"},
 		{"port", "http://localhost:8080/toys", "http://localhost:8080/toys"},
+		{"amazon tracking", "https://www.amazon.com/Rings/dp/B08KY2WFGP/ref=pd_sbs?pd_rd_w=4MURz&psc=1", "https://www.amazon.com/dp/B08KY2WFGP"},
 	}
 
 	for _, tt := range tests {

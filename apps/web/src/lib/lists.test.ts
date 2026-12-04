@@ -4,9 +4,9 @@ import {
 	canRemoveItem,
 	formatItemCount,
 	formatListTimes,
+	groupByStore,
 	isListType,
 	isWebLink,
-	linkHost,
 	nameFromLink,
 	splitBought,
 } from "./lists";
@@ -50,16 +50,6 @@ describe("isListType", () => {
 	});
 });
 
-describe("linkHost", () => {
-	it.each([
-		["https://www.example.com/rings?ref=1", "example.com"],
-		["http://shop.example.co.uk/toys", "shop.example.co.uk"],
-		["https://example.com", "example.com"],
-	])("shows %s as %s", (url, host) => {
-		expect(linkHost(url)).toBe(host);
-	});
-});
-
 describe("isWebLink", () => {
 	it.each([
 		["https://example.com/rings", true],
@@ -82,6 +72,10 @@ describe("nameFromLink", () => {
 		[
 			"https://www.amazon.com/Fisher-Price-Rock-Glow-Sonic/dp/B07XLRZJ2P?th=1",
 			"Fisher price rock glow sonic",
+		],
+		[
+			"https://www.amazon.com/Logitech-Lightweight-Wireless-Gaming-Headset/dp/B08KY2WFGP/ref=pd_sbs_d_sccl_2_4/131-0902444-8051408?pd_rd_w=4MURz&psc=1",
+			"Logitech lightweight wireless gaming headset",
 		],
 		[
 			"https://www.etsy.com/listing/1234567/handmade_wooden_stacking_rings",
@@ -116,6 +110,7 @@ describe("splitBought", () => {
 		isbn: null,
 		imageUrl: null,
 		url: null,
+		store: null,
 		notes: null,
 		boughtAt,
 		addedByYou: false,
@@ -139,6 +134,50 @@ describe("splitBought", () => {
 	});
 });
 
+describe("groupByStore", () => {
+	const item = (id: string, store: string | null): Item => ({
+		id,
+		source: "manual",
+		workId: null,
+		title: id,
+		authors: [],
+		publishedYear: null,
+		isbn: null,
+		imageUrl: null,
+		url: store && "https://example.com",
+		store,
+		notes: null,
+		boughtAt: null,
+		addedByYou: false,
+		createdAt: "2026-11-28T09:30:00Z",
+	});
+	const summary = (items: Item[]) =>
+		groupByStore(items).map((group) => [
+			group.store,
+			group.items.map((i) => i.id),
+		]);
+
+	it("groups by store in name order, keeping item order, with no store last", () => {
+		expect(
+			summary([
+				item("shorts", "raskolapparel.com"),
+				item("blanket", null),
+				item("headset", "Amazon"),
+				item("pants", "raskolapparel.com"),
+				item("excavator", "Amazon"),
+			]),
+		).toEqual([
+			["Amazon", ["headset", "excavator"]],
+			["raskolapparel.com", ["shorts", "pants"]],
+			[null, ["blanket"]],
+		]);
+	});
+
+	it("handles an empty list", () => {
+		expect(groupByStore([])).toEqual([]);
+	});
+});
+
 describe("canRemoveItem", () => {
 	const item = (addedByYou: boolean): Item => ({
 		id: "item-1",
@@ -150,6 +189,7 @@ describe("canRemoveItem", () => {
 		isbn: null,
 		imageUrl: null,
 		url: null,
+		store: null,
 		notes: null,
 		boughtAt: null,
 		addedByYou,

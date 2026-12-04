@@ -50,6 +50,7 @@ type itemResponse struct {
 	ISBN          *string       `json:"isbn"`
 	ImageURL      *string       `json:"imageUrl"`
 	URL           *string       `json:"url"`
+	Store         *string       `json:"store"`
 	Notes         *string       `json:"notes"`
 	BoughtAt      *time.Time    `json:"boughtAt"`
 	AddedByYou    bool          `json:"addedByYou"`
@@ -57,6 +58,10 @@ type itemResponse struct {
 }
 
 func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
+	var store *string
+	if item.URL != nil {
+		store = optional(weblink.Store(*item.URL))
+	}
 	return itemResponse{
 		ID:            item.ID,
 		Source:        item.Source,
@@ -67,6 +72,7 @@ func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 		ISBN:          item.ISBN,
 		ImageURL:      item.ImageURL,
 		URL:           item.URL,
+		Store:         store,
 		Notes:         item.Notes,
 		BoughtAt:      item.BoughtAt,
 		AddedByYou:    viewer != uuid.Nil && item.AddedBy != nil && *item.AddedBy == viewer,

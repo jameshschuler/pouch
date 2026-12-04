@@ -18,6 +18,7 @@ const book: Item = {
 	isbn: "9780064430173",
 	imageUrl: "https://covers.openlibrary.org/b/id/35556-M.jpg",
 	url: null,
+	store: null,
 	notes: "Board book, please",
 	boughtAt: "2026-11-29T10:00:00Z",
 	addedByYou: true,

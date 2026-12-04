@@ -1,9 +1,8 @@
 import { cn } from "cn";
 import { BookCover } from "#/components/books/BookCover";
 import { BookDetails } from "#/components/books/BookDetails";
-import { buttonVariants } from "#/components/ui/button";
 import { formatWhen } from "#/lib/dates";
-import { canRemoveItem, linkHost } from "#/lib/lists";
+import { canRemoveItem } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
 import { RemoveItemButton } from "./RemoveItemButton";
@@ -38,12 +37,9 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 						href={item.url}
 						target="_blank"
 						rel="noopener noreferrer"
-						className={cn(
-							buttonVariants({ variant: "link", size: "xs" }),
-							"h-auto justify-start self-start truncate px-0 text-base font-normal text-muted-foreground hover:text-foreground",
-						)}
+						className="max-w-full self-start truncate rounded-xs text-base text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
 					>
-						{linkHost(item.url)}
+						{item.store}
 					</a>
 				)}
 				{item.notes && (

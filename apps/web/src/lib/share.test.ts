@@ -12,6 +12,7 @@ const item: Item = {
 	isbn: null,
 	imageUrl: null,
 	url: null,
+	store: null,
 	notes: null,
 	boughtAt: null,
 	addedByYou: false,
