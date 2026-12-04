@@ -1,7 +1,8 @@
 import { Notice } from "#/components/shared/Notice";
-import { splitBought } from "#/lib/lists";
+import { groupByStore, splitBought } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { ItemCards } from "./ItemCards";
+import { ItemSection } from "./ItemSection";
 
 interface ItemListProps {
 	items: Item[];
@@ -20,30 +21,38 @@ export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
 		);
 	}
 	const { toBuy, bought } = splitBought(items);
+	const groups = groupByStore(toBuy);
+	const byStore = groups.some((group) => group.store !== null);
 	return (
 		<div className="flex flex-col gap-6">
-			{toBuy.length > 0 && (
-				<ItemCards
-					label="Items"
-					items={toBuy}
+			{byStore
+				? groups.map((group) => (
+						<ItemSection
+							key={group.store ?? ""}
+							title={group.store ?? "Other"}
+							items={group.items}
+							slug={slug}
+							viewer={viewer}
+							listType={listType}
+						/>
+					))
+				: toBuy.length > 0 && (
+						<ItemCards
+							label="Items"
+							items={toBuy}
+							slug={slug}
+							viewer={viewer}
+							listType={listType}
+						/>
+					)}
+			{bought.length > 0 && (
+				<ItemSection
+					title="Bought"
+					items={bought}
 					slug={slug}
 					viewer={viewer}
 					listType={listType}
 				/>
-			)}
-			{bought.length > 0 && (
-				<section className="flex flex-col gap-3">
-					<h2 className="text-base font-medium text-muted-foreground">
-						Bought
-					</h2>
-					<ItemCards
-						label="Bought"
-						items={bought}
-						slug={slug}
-						viewer={viewer}
-						listType={listType}
-					/>
-				</section>
 			)}
 		</div>
 	);

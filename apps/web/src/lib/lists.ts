@@ -28,10 +28,6 @@ export function isListType(value: unknown): value is ListType {
 	return listTypeValues.some((type) => type === value);
 }
 
-export function linkHost(url: string): string {
-	return new URL(url).hostname.replace(/^www\./, "");
-}
-
 export function isWebLink(value: string): boolean {
 	try {
 		const { protocol, hostname } = new URL(value);
@@ -47,6 +43,7 @@ export function nameFromLink(link: string): string {
 	const segments = new URL(link).pathname.split("/").map(decodeSegment);
 	const words = segments
 		.reverse()
+		.filter((segment) => !segment.includes("="))
 		.map((segment) =>
 			segment
 				.replace(/\.[a-z0-9]+$/i, "")
@@ -82,6 +79,31 @@ export function splitBought(items: Item[]): { toBuy: Item[]; bought: Item[] } {
 		toBuy: items.filter((item) => item.boughtAt === null),
 		bought: items.filter((item) => item.boughtAt !== null),
 	};
+}
+
+export interface StoreGroup {
+	store: string | null;
+	items: Item[];
+}
+
+export function groupByStore(items: Item[]): StoreGroup[] {
+	const groups = new Map<string | null, Item[]>();
+	for (const item of items) {
+		const group = groups.get(item.store);
+		if (group) {
+			group.push(item);
+		} else {
+			groups.set(item.store, [item]);
+		}
+	}
+	return [...groups]
+		.map(([store, grouped]) => ({ store, items: grouped }))
+		.sort((a, b) => {
+			if (a.store === null || b.store === null) {
+				return a.store === null ? 1 : -1;
+			}
+			return a.store.localeCompare(b.store, undefined, { sensitivity: "base" });
+		});
 }
 
 export function canRemoveItem(role: MemberRole, item: Item): boolean {

@@ -36,6 +36,7 @@ export interface Item {
 	isbn: string | null;
 	imageUrl: string | null;
 	url: string | null;
+	store: string | null;
 	notes: string | null;
 	boughtAt: string | null;
 	addedByYou: boolean;

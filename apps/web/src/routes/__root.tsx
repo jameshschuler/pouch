@@ -57,7 +57,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			</head>
 			<body>
 				<AppHeader />
-				<main className="mx-auto w-full max-w-5xl pt-4 sm:pt-6 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(env(safe-area-inset-bottom)+1rem)] pl-[max(1rem,env(safe-area-inset-left))]">
+				<main className="mx-auto w-full max-w-5xl pt-4 sm:pt-6 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(env(safe-area-inset-bottom)+4rem)] pl-[max(1rem,env(safe-area-inset-left))]">
 					{children}
 				</main>
 				<TanStackDevtools
