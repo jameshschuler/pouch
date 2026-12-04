@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { replaceItem } from "#/lib/lists";
 import { publicApi } from "#/lib/public-api";
 import { listQuery, sharedListQuery } from "#/lib/queries";
 import type { Item } from "#/types/api";
@@ -21,13 +22,7 @@ export function useSetBought(slug: string) {
 		onSuccess: (updated) => {
 			queryClient.setQueryData(
 				sharedKey,
-				(list) =>
-					list && {
-						...list,
-						items: list.items.map((item) =>
-							item.id === updated.id ? updated : item,
-						),
-					},
+				(list) => list && replaceItem(list, updated),
 			);
 			queryClient.invalidateQueries({ queryKey: sharedKey, exact: true });
 			queryClient.invalidateQueries({

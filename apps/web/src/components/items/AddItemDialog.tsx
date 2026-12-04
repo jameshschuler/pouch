@@ -40,7 +40,7 @@ export function AddItemDialog({ list }: { list: List }) {
 				{list.type === "anything" ? (
 					<ManualItemForm
 						slug={list.shareSlug}
-						onAdded={() => handleOpenChange(false)}
+						onDone={() => handleOpenChange(false)}
 					/>
 				) : (
 					<>
@@ -63,7 +63,7 @@ export function AddItemDialog({ list }: { list: List }) {
 						{byHand && (
 							<ManualBookForm
 								slug={list.shareSlug}
-								onAdded={() => handleOpenChange(false)}
+								onDone={() => handleOpenChange(false)}
 								onBack={() => setByHand(false)}
 							/>
 						)}

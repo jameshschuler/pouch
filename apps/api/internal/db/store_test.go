@@ -139,6 +139,47 @@ func TestDeleteItemForMember(t *testing.T) {
 	}
 }
 
+func TestUpdateItemForMember(t *testing.T) {
+	d := newTestDB(t)
+	owner := d.newUser(t)
+	list := d.newList(t, owner, db.ListTypeAnything)
+	collaborator := d.newCollaborator(t, list)
+	stranger := d.newUser(t)
+
+	tests := []struct {
+		name    string
+		addedBy uuid.UUID
+		workID  *string
+		editor  uuid.UUID
+		slug    string
+		allowed bool
+	}{
+		{"owner edits a collaborator's item", collaborator, nil, owner, list.ShareSlug, true},
+		{"collaborator edits their own item", collaborator, nil, collaborator, list.ShareSlug, true},
+		{"collaborator can't edit the owner's item", owner, nil, collaborator, list.ShareSlug, false},
+		{"stranger can't edit an item", owner, nil, stranger, list.ShareSlug, false},
+		{"owner can't edit an item through another list's slug", owner, nil, owner, sharelink.NewSlug(), false},
+		{"owner can't edit a book from Open Library", owner, ptr("OL151798W"), owner, list.ShareSlug, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			item := d.addItem(t, list.ID, tt.addedBy, "Wooden stacking rings", tt.workID)
+
+			updated, err := d.store.UpdateItemForMember(context.Background(), db.UpdateItemForMemberParams{
+				Title: "Rainbow stacking rings", Authors: []string{}, URL: ptr("https://example.com/rings"), Notes: ptr("Any color"),
+				ID: item.ID, ShareSlug: tt.slug, UserID: tt.editor,
+			})
+
+			if tt.allowed && (err != nil || updated.Title != "Rainbow stacking rings" || updated.URL == nil || *updated.URL != "https://example.com/rings" || updated.Notes == nil || *updated.Notes != "Any color") {
+				t.Errorf("got %+v, %v, want the item changed", updated, err)
+			}
+			if !tt.allowed && !errors.Is(err, pgx.ErrNoRows) {
+				t.Errorf("err = %v, want no rows", err)
+			}
+		})
+	}
+}
+
 func TestListChangesAreForOwnersOnly(t *testing.T) {
 	d := newTestDB(t)
 	owner := d.newUser(t)

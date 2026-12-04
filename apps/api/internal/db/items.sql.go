@@ -224,3 +224,61 @@ func (q *Queries) SetItemBought(ctx context.Context, arg SetItemBoughtParams) (I
 	)
 	return i, err
 }
+
+const updateItemForMember = `-- name: UpdateItemForMember :one
+update pouch.items i
+set title = $1, authors = $2, published_year = $3, isbn = $4,
+    url = $5, notes = $6
+from pouch.lists l, pouch.list_members m
+where i.id = $7 and i.source = 'manual' and i.hidden_at is null
+  and l.id = i.list_id and l.share_slug = $8
+  and m.list_id = l.id and m.user_id = $9
+  and (m.role = 'owner' or i.added_by = $9)
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn
+`
+
+type UpdateItemForMemberParams struct {
+	Title         string    `json:"title"`
+	Authors       []string  `json:"authors"`
+	PublishedYear *int32    `json:"publishedYear"`
+	ISBN          *string   `json:"isbn"`
+	URL           *string   `json:"url"`
+	Notes         *string   `json:"notes"`
+	ID            uuid.UUID `json:"id"`
+	ShareSlug     string    `json:"shareSlug"`
+	UserID        uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) UpdateItemForMember(ctx context.Context, arg UpdateItemForMemberParams) (Item, error) {
+	row := q.db.QueryRow(ctx, updateItemForMember,
+		arg.Title,
+		arg.Authors,
+		arg.PublishedYear,
+		arg.ISBN,
+		arg.URL,
+		arg.Notes,
+		arg.ID,
+		arg.ShareSlug,
+		arg.UserID,
+	)
+	var i Item
+	err := row.Scan(
+		&i.ID,
+		&i.ListID,
+		&i.Source,
+		&i.ExternalID,
+		&i.Title,
+		&i.ImageURL,
+		&i.Notes,
+		&i.HiddenAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Authors,
+		&i.PublishedYear,
+		&i.URL,
+		&i.BoughtAt,
+		&i.AddedBy,
+		&i.ISBN,
+	)
+	return i, err
+}

@@ -202,6 +202,72 @@ func TestCreateItemErrors(t *testing.T) {
 	}
 }
 
+func TestUpdateItem(t *testing.T) {
+	queries := &fakeQueries{listType: db.ListTypeAnything}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPatch, itemsURL(srv.URL)+"/"+itemID.String(), `{"title":" Gaming headset ","url":"https://www.amazon.com/Headset/dp/B08KY2WFGP/ref=x?psc=1","notes":" Black "}`)
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusOK, body)
+	}
+	link, notes := "https://www.amazon.com/dp/B08KY2WFGP", "Black"
+	want := db.UpdateItemForMemberParams{Title: "Gaming headset", Authors: []string{}, URL: &link, Notes: &notes, ID: itemID, ShareSlug: shareSlug, UserID: testUser.ID}
+	got := queries.updateItem
+	if got == nil || got.Title != want.Title || len(got.Authors) != 0 || *got.URL != *want.URL || *got.Notes != *want.Notes || got.ID != want.ID || got.ShareSlug != want.ShareSlug || got.UserID != want.UserID {
+		t.Errorf("params = %+v, want %+v", got, want)
+	}
+	if !strings.Contains(body, `"store":"Amazon"`) || !strings.Contains(body, `"addedByYou":true`) {
+		t.Errorf("body = %s, want the store and addedByYou", body)
+	}
+}
+
+func TestUpdateHandAddedBook(t *testing.T) {
+	queries := &fakeQueries{}
+	srv := newTestServerWith(t, queries)
+
+	status, body := do(t, http.MethodPatch, itemsURL(srv.URL)+"/"+itemID.String(), `{"title":"Goodnight Moon","authors":["Margaret Wise Brown"],"isbn":"978-0-06-443017-3"}`)
+
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want %d (body %s)", status, http.StatusOK, body)
+	}
+	got := queries.updateItem
+	if got == nil || got.ISBN == nil || *got.ISBN != "9780064430173" || len(got.Authors) != 1 || got.URL != nil {
+		t.Errorf("params = %+v, want the cleaned ISBN and author", got)
+	}
+}
+
+func TestUpdateItemRejects(t *testing.T) {
+	tests := []struct {
+		name       string
+		listType   db.ListType
+		path       string
+		body       string
+		err        error
+		wantStatus int
+		wantBody   string
+	}{
+		{"open library book", db.ListTypeBooks, itemID.String(), `{"title":"Goodnight Moon","workId":"OL151798W"}`, nil, http.StatusBadRequest, `{"error":"only items added by hand can be edited"}`},
+		{"blank title", db.ListTypeAnything, itemID.String(), `{"title":"  "}`, nil, http.StatusBadRequest, `{"error":"title is required"}`},
+		{"bad link", db.ListTypeAnything, itemID.String(), `{"title":"Rings","url":"javascript:alert(1)"}`, nil, http.StatusBadRequest, `{"error":"link must be a web address starting with http:// or https://"}`},
+		{"missing, someone else's or from Open Library", db.ListTypeAnything, itemID.String(), `{"title":"Rings"}`, pgx.ErrNoRows, http.StatusNotFound, `{"error":"item not found"}`},
+		{"bad item id", db.ListTypeAnything, "not-an-id", `{"title":"Rings"}`, nil, http.StatusNotFound, `{"error":"item not found"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{listType: tt.listType, updateErr: tt.err}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, http.MethodPatch, itemsURL(srv.URL)+"/"+tt.path, tt.body)
+
+			if status != tt.wantStatus || body != tt.wantBody {
+				t.Errorf("got %d %s, want %d %s", status, body, tt.wantStatus, tt.wantBody)
+			}
+		})
+	}
+}
+
 func TestDeleteItem(t *testing.T) {
 	queries := &fakeQueries{}
 	srv := newTestServerWith(t, queries)

@@ -2,10 +2,10 @@ import { cn } from "cn";
 import { BookCover } from "#/components/books/BookCover";
 import { BookDetails } from "#/components/books/BookDetails";
 import { formatWhen } from "#/lib/dates";
-import { canRemoveItem } from "#/lib/lists";
+import { canChangeItem } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
-import { RemoveItemButton } from "./RemoveItemButton";
+import { ItemActionsMenu } from "./ItemActionsMenu";
 
 interface ItemCardProps {
 	item: Item;
@@ -56,9 +56,12 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 			{viewer === "giver" ? (
 				<BoughtButton item={item} slug={slug} />
 			) : (
-				canRemoveItem(viewer, item) && (
-					<RemoveItemButton item={item} slug={slug} />
-				)
+				<ItemActionsMenu
+					item={item}
+					slug={slug}
+					listType={listType}
+					canChange={canChangeItem(viewer, item)}
+				/>
 			)}
 		</li>
 	);

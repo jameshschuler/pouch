@@ -1,28 +1,26 @@
-import { Trash2Icon } from "lucide-react";
 import { ConfirmDialog } from "#/components/shared/ConfirmDialog";
-import { Button } from "#/components/ui/button";
 import { useRemoveItem } from "#/hooks/useRemoveItem";
 import type { Item } from "#/types/api";
 
-interface RemoveItemButtonProps {
+interface RemoveItemDialogProps {
 	item: Item;
 	slug: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
 }
 
-export function RemoveItemButton({ item, slug }: RemoveItemButtonProps) {
+export function RemoveItemDialog({
+	item,
+	slug,
+	open,
+	onOpenChange,
+}: RemoveItemDialogProps) {
 	const removeItem = useRemoveItem(slug);
 
 	return (
 		<ConfirmDialog
-			trigger={
-				<Button
-					variant="ghost"
-					size="icon-sm"
-					aria-label={`Remove ${item.title}`}
-				>
-					<Trash2Icon />
-				</Button>
-			}
+			open={open}
+			onOpenChange={onOpenChange}
 			title={`Remove ${item.title}?`}
 			description="This removes it from the list."
 			confirmLabel="Remove"
