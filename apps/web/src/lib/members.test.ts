@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item, Member } from "#/types/api";
-import { addedByName, needsName } from "./members";
+import { addedByName, needsName, tidyName } from "./members";
 
 describe("members", () => {
 	const you: Member = { userId: "u1", name: null, role: "owner", you: true };
@@ -46,5 +46,16 @@ describe("members", () => {
 		["no members", [], false],
 	])("asks for a name: %s", (_, members, want) => {
 		expect(needsName(members)).toBe(want);
+	});
+});
+
+describe("tidyName", () => {
+	it.each([
+		["Sam", "Sam"],
+		["  Sam Lee ", "Sam Lee"],
+		["Sam  \n Lee", "Sam Lee"],
+		["   ", ""],
+	])("tidies %j to %j", (text, want) => {
+		expect(tidyName(text)).toBe(want);
 	});
 });

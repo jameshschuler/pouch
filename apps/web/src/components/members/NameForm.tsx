@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import { useSetName } from "#/hooks/useSetName";
-import { maxNameLength } from "#/lib/members";
+import { maxNameLength, tidyName } from "#/lib/members";
 
 interface NameFormProps {
 	id?: string;
@@ -13,14 +13,14 @@ interface NameFormProps {
 export function NameForm({ id, name, onSaved }: NameFormProps) {
 	const [value, setValue] = useState(name ?? "");
 	const setName = useSetName();
-	const trimmed = value.trim();
+	const tidied = tidyName(value);
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (trimmed === "" || setName.isPending) {
+		if (tidied === "" || setName.isPending) {
 			return;
 		}
-		setName.mutate(trimmed, { onSuccess: onSaved });
+		setName.mutate(tidied, { onSuccess: onSaved });
 	}
 
 	return (
@@ -39,7 +39,7 @@ export function NameForm({ id, name, onSaved }: NameFormProps) {
 				/>
 				<Button
 					type="submit"
-					disabled={trimmed === "" || trimmed === name || setName.isPending}
+					disabled={tidied === "" || tidied === name || setName.isPending}
 				>
 					{setName.isPending ? "Saving…" : "Save"}
 				</Button>

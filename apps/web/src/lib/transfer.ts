@@ -8,7 +8,7 @@ const columns = [
 	"ISBN",
 	"Link",
 	"Note",
-	"Bought",
+	"Purchased",
 	"Open Library work",
 	"Cover",
 ];

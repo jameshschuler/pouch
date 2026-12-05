@@ -90,12 +90,11 @@ func (q *Queries) DeleteListForOwner(ctx context.Context, arg DeleteListForOwner
 
 const deleteListsWithoutOwner = `-- name: DeleteListsWithoutOwner :exec
 delete from pouch.lists l
-where l.id = any($1::uuid[])
-  and not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner')
+where not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner')
 `
 
-func (q *Queries) DeleteListsWithoutOwner(ctx context.Context, listIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteListsWithoutOwner, listIds)
+func (q *Queries) DeleteListsWithoutOwner(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteListsWithoutOwner)
 	return err
 }
 
@@ -220,38 +219,6 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listListsOwnedOnlyBy = `-- name: ListListsOwnedOnlyBy :many
-select l.id from pouch.lists l
-where exists (
-    select 1 from pouch.list_members m
-    where m.list_id = l.id and m.user_id = $1 and m.role = 'owner'
-  )
-  and not exists (
-    select 1 from pouch.list_members o
-    where o.list_id = l.id and o.user_id <> $1 and o.role = 'owner'
-  )
-`
-
-func (q *Queries) ListListsOwnedOnlyBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, listListsOwnedOnlyBy, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

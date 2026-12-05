@@ -2,6 +2,10 @@ import type { Item, Member } from "#/types/api";
 
 export const maxNameLength = 50;
 
+export function tidyName(text: string): string {
+	return text.trim().replace(/\s+/g, " ");
+}
+
 export function needsName(members: Member[]): boolean {
 	return (
 		members.length > 1 &&

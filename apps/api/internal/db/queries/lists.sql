@@ -96,18 +96,6 @@ from pouch.list_members m
 where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
 returning l.*;
 
--- name: ListListsOwnedOnlyBy :many
-select l.id from pouch.lists l
-where exists (
-    select 1 from pouch.list_members m
-    where m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
-  )
-  and not exists (
-    select 1 from pouch.list_members o
-    where o.list_id = l.id and o.user_id <> @user_id and o.role = 'owner'
-  );
-
 -- name: DeleteListsWithoutOwner :exec
 delete from pouch.lists l
-where l.id = any(@list_ids::uuid[])
-  and not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner');
+where not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner');

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 )
@@ -47,7 +46,7 @@ func TestResetListLinksForOwner(t *testing.T) {
 	}
 }
 
-func TestDeletingAnAccountsLists(t *testing.T) {
+func TestDeleteListsWithoutOwner(t *testing.T) {
 	d := newTestDB(t)
 	ctx := context.Background()
 	user, other := d.newUser(t), d.newUser(t)
@@ -60,23 +59,22 @@ func TestDeletingAnAccountsLists(t *testing.T) {
 	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: collaborating.CollaboratorToken, UserID: user}); err != nil {
 		t.Fatal(err)
 	}
-	strangers := d.newList(t, other, db.ListTypeAnything)
-
-	owned, err := d.store.ListListsOwnedOnlyBy(ctx, user)
-	if err != nil || len(owned) != 1 || owned[0] != ownedAlone.ID {
-		t.Fatalf("owned only by them = %v, %v, want just %v", owned, err, ownedAlone.ID)
+	ownedByCollaboratorOnly := d.newList(t, user, db.ListTypeAnything)
+	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: ownedByCollaboratorOnly.CollaboratorToken, UserID: other}); err != nil {
+		t.Fatal(err)
 	}
-	if err := d.store.DeleteListsWithoutOwner(ctx, []uuid.UUID{ownedAlone.ID, ownedTogether.ID}); err != nil {
+
+	if err := d.store.DeleteListsWithoutOwner(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := d.store.GetSharedList(ctx, ownedAlone.ShareSlug); err != nil {
-		t.Errorf("list deleted while its owner still exists: %v", err)
+		t.Fatalf("list deleted while its owner still exists: %v", err)
 	}
 
 	if _, err := d.pool.Exec(ctx, "delete from auth.users where id = $1", user); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.store.DeleteListsWithoutOwner(ctx, owned); err != nil {
+	if err := d.store.DeleteListsWithoutOwner(ctx); err != nil {
 		t.Fatal(err)
 	}
 
@@ -86,9 +84,9 @@ func TestDeletingAnAccountsLists(t *testing.T) {
 		kept bool
 	}{
 		{"list only they owned is deleted", ownedAlone, false},
+		{"list they owned with a collaborator is deleted", ownedByCollaboratorOnly, false},
 		{"list with another owner is kept", ownedTogether, true},
 		{"list they collaborated on is kept", collaborating, true},
-		{"someone else's list is kept", strangers, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

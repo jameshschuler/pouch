@@ -28,8 +28,7 @@ type ListStore interface {
 	JoinListByToken(ctx context.Context, arg db.JoinListByTokenParams) (string, error)
 	RenameListForOwner(ctx context.Context, arg db.RenameListForOwnerParams) (db.List, error)
 	ResetListLinksForOwner(ctx context.Context, arg db.ResetListLinksForOwnerParams) (db.List, error)
-	ListListsOwnedOnlyBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
-	DeleteListsWithoutOwner(ctx context.Context, listIDs []uuid.UUID) error
+	DeleteListsWithoutOwner(ctx context.Context) error
 	DeleteListForOwner(ctx context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error)
 	ListMembersForList(ctx context.Context, listID uuid.UUID) ([]db.ListMembersForListRow, error)
 	RemoveMemberForOwner(ctx context.Context, arg db.RemoveMemberForOwnerParams) (uuid.UUID, error)

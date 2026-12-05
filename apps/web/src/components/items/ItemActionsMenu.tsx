@@ -73,7 +73,7 @@ export function ItemActionsMenu({
 						) : (
 							<CheckIcon className="text-muted-foreground" />
 						)}
-						{bought ? "Mark as not bought" : "Mark as bought"}
+						{bought ? "Undo purchased" : "Mark as purchased"}
 					</DropdownMenuItem>
 					{canChange && !bought && (
 						<DropdownMenuItem

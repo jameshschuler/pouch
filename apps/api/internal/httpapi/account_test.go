@@ -96,7 +96,7 @@ func newAccountServer(t *testing.T, queries *fakeQueries, authenticator fakeAuth
 }
 
 func TestDeleteAccount(t *testing.T) {
-	queries := &fakeQueries{owned: []uuid.UUID{listID}}
+	queries := &fakeQueries{}
 	var deleted uuid.UUID
 	srv := newAccountServer(t, queries, fakeAuthenticator{deleted: &deleted})
 
@@ -105,11 +105,8 @@ func TestDeleteAccount(t *testing.T) {
 	if status != http.StatusNoContent {
 		t.Fatalf("got %d %s, want 204", status, body)
 	}
-	if queries.ownedBy != testUser.ID || deleted != testUser.ID {
-		t.Errorf("looked up lists of %v and deleted user %v, want the signed-in user for both", queries.ownedBy, deleted)
-	}
-	if len(queries.unowned) != 1 || queries.unowned[0] != listID {
-		t.Errorf("deleted lists %v, want the ones only they owned", queries.unowned)
+	if deleted != testUser.ID || !queries.unownedRan {
+		t.Errorf("deleted user %v, cleaned up lists %v, want the signed-in user and the cleanup", deleted, queries.unownedRan)
 	}
 }
 
@@ -118,28 +115,22 @@ func TestDeleteAccountFails(t *testing.T) {
 		name         string
 		queries      *fakeQueries
 		deleteErr    error
-		wantDeleted  bool
 		wantListsRun bool
 	}{
-		{"owned lists can't be read", &fakeQueries{ownedErr: errors.New("connection refused")}, nil, false, false},
-		{"supabase refuses, so nothing is deleted", &fakeQueries{owned: []uuid.UUID{listID}}, errors.New("supabase returned 401"), true, false},
-		{"lists can't be deleted after the user is gone", &fakeQueries{owned: []uuid.UUID{listID}, unownedErr: errors.New("connection refused")}, nil, true, true},
+		{"supabase refuses, so nothing is deleted", &fakeQueries{}, errors.New("supabase returned 401"), false},
+		{"lists can't be deleted after the user is gone", &fakeQueries{unownedErr: errors.New("connection refused")}, nil, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var deleted uuid.UUID
-			srv := newAccountServer(t, tt.queries, fakeAuthenticator{deleted: &deleted, deleteErr: tt.deleteErr})
+			srv := newAccountServer(t, tt.queries, fakeAuthenticator{deleted: new(uuid.UUID), deleteErr: tt.deleteErr})
 
 			status, body := do(t, http.MethodDelete, srv.URL+"/api/v1/me", "")
 
 			if status != http.StatusInternalServerError || body != `{"error":"internal server error"}` {
 				t.Errorf("got %d %s, want 500", status, body)
 			}
-			if (deleted != uuid.Nil) != tt.wantDeleted {
-				t.Errorf("user deleted = %v, want %v", deleted != uuid.Nil, tt.wantDeleted)
-			}
-			if (tt.queries.unowned != nil) != tt.wantListsRun {
-				t.Errorf("deleted lists = %v, want attempted %v", tt.queries.unowned, tt.wantListsRun)
+			if tt.queries.unownedRan != tt.wantListsRun {
+				t.Errorf("list cleanup ran = %v, want %v", tt.queries.unownedRan, tt.wantListsRun)
 			}
 		})
 	}

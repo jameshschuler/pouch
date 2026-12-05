@@ -19,7 +19,7 @@ export function BoughtButton({ item, slug }: BoughtButtonProps) {
 				disabled={setBought.isPending}
 				onClick={() => setBought.mutate({ itemId: item.id, bought: !bought })}
 			>
-				{bought ? "Undo" : "Mark as bought"}
+				{bought ? "Undo purchased" : "Mark as purchased"}
 				<span className="sr-only"> {item.title}</span>
 			</Button>
 			{setBought.error && (
