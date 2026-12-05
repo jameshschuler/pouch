@@ -129,8 +129,8 @@ func (s *Store) MergeUser(ctx context.Context, from, to uuid.UUID) error {
 	if err := q.ReassignAddedBy(ctx, ReassignAddedByParams{ToUser: &to, FromUser: &from}); err != nil {
 		return fmt.Errorf("reassign items: %w", err)
 	}
-	if err := q.MoveProfile(ctx, MoveProfileParams{FromUser: from, ToUser: to}); err != nil {
-		return fmt.Errorf("move profile: %w", err)
+	if err := q.MoveDisplayName(ctx, MoveDisplayNameParams{FromUser: from, ToUser: to}); err != nil {
+		return fmt.Errorf("move display name: %w", err)
 	}
 	return tx.Commit(ctx)
 }

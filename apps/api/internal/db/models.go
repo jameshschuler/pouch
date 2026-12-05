@@ -274,7 +274,7 @@ type ListMember struct {
 	Role      MemberRole `json:"role"`
 }
 
-type PouchProfile struct {
+type PouchDisplayName struct {
 	UserID      uuid.UUID `json:"userId"`
 	DisplayName string    `json:"displayName"`
 	CreatedAt   time.Time `json:"createdAt"`

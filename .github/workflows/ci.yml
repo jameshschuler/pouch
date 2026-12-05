@@ -109,11 +109,11 @@ jobs:
             exit 1
           fi
           psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.items (list_id, added_by, source, title) values ('$list', '$user', 'manual', 'Lamp')"
-          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.profiles (user_id, display_name) values ('$user', 'Sam')"
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.display_names (user_id, display_name) values ('$user', 'Sam')"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set role supabase_auth_admin; delete from auth.users where id = '$user'"
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.list_members where user_id = '$user'" | grep -qx 0
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.items where list_id = '$list' and added_by is null" | grep -qx 1
-          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.profiles where user_id = '$user'" | grep -qx 0
+          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.display_names where user_id = '$user'" | grep -qx 0
       - name: Down to zero and back up as the admin, then hand over again
         run: |
           go run ./cmd/migrate reset
