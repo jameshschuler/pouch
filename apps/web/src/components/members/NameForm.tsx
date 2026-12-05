@@ -11,7 +11,8 @@ interface NameFormProps {
 }
 
 export function NameForm({ id, name, onSaved }: NameFormProps) {
-	const [value, setValue] = useState(name ?? "");
+	const [draft, setDraft] = useState<string | null>(null);
+	const value = draft ?? name ?? "";
 	const setName = useSetName();
 	const tidied = tidyName(value);
 
@@ -20,7 +21,12 @@ export function NameForm({ id, name, onSaved }: NameFormProps) {
 		if (tidied === "" || setName.isPending) {
 			return;
 		}
-		setName.mutate(tidied, { onSuccess: onSaved });
+		setName.mutate(tidied, {
+			onSuccess: () => {
+				setDraft(null);
+				onSaved?.();
+			},
+		});
 	}
 
 	return (
@@ -29,7 +35,7 @@ export function NameForm({ id, name, onSaved }: NameFormProps) {
 				<Input
 					id={id}
 					value={value}
-					onChange={(event) => setValue(event.target.value)}
+					onChange={(event) => setDraft(event.target.value)}
 					aria-label="Your name"
 					placeholder="Your name"
 					maxLength={maxNameLength}

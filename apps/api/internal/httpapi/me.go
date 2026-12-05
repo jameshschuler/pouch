@@ -97,17 +97,11 @@ func (s *Server) mergeUser(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// deleteAccount deletes the Supabase user first, so a failure there leaves everything in place.
-// Deleting the user removes their memberships and name and clears "added by" on their items, which
-// leaves the lists only they owned without an owner. Every list without an owner is deleted last, so
-// a list left behind by an earlier failure goes with the next deletion.
+// deleteAccount deletes the Supabase user. That removes their memberships and name and clears "added by"
+// on their items. The database deletes lists left without an owner.
 func (s *Server) deleteAccount(w http.ResponseWriter, r *http.Request) error {
-	user := auth.FromContext(r.Context())
-	if err := s.auth.DeleteUser(r.Context(), user.ID); err != nil {
+	if err := s.auth.DeleteUser(r.Context(), auth.FromContext(r.Context()).ID); err != nil {
 		return fmt.Errorf("delete user: %w", err)
-	}
-	if err := s.lists.DeleteListsWithoutOwner(r.Context()); err != nil {
-		return fmt.Errorf("delete owned lists: %w", err)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

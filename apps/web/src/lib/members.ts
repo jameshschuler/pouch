@@ -1,4 +1,4 @@
-import type { Item, Member } from "#/types/api";
+import type { Item, Member, MemberRole } from "#/types/api";
 
 export const maxNameLength = 50;
 
@@ -11,6 +11,10 @@ export function needsName(members: Member[]): boolean {
 		members.length > 1 &&
 		members.some((member) => member.you && member.name === null)
 	);
+}
+
+export function canRemoveMember(viewer: MemberRole, member: Member): boolean {
+	return viewer === "owner" && member.role === "editor" && !member.you;
 }
 
 export function addedByName(

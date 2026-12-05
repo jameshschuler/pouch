@@ -96,42 +96,22 @@ func newAccountServer(t *testing.T, queries *fakeQueries, authenticator fakeAuth
 }
 
 func TestDeleteAccount(t *testing.T) {
-	queries := &fakeQueries{}
 	var deleted uuid.UUID
-	srv := newAccountServer(t, queries, fakeAuthenticator{deleted: &deleted})
+	srv := newAccountServer(t, &fakeQueries{}, fakeAuthenticator{deleted: &deleted})
 
 	status, body := do(t, http.MethodDelete, srv.URL+"/api/v1/me", "")
 
-	if status != http.StatusNoContent {
-		t.Fatalf("got %d %s, want 204", status, body)
-	}
-	if deleted != testUser.ID || !queries.unownedRan {
-		t.Errorf("deleted user %v, cleaned up lists %v, want the signed-in user and the cleanup", deleted, queries.unownedRan)
+	if status != http.StatusNoContent || deleted != testUser.ID {
+		t.Errorf("got %d %s, deleted %v, want 204 and the signed-in user deleted", status, body, deleted)
 	}
 }
 
-func TestDeleteAccountFails(t *testing.T) {
-	tests := []struct {
-		name         string
-		queries      *fakeQueries
-		deleteErr    error
-		wantListsRun bool
-	}{
-		{"supabase refuses, so nothing is deleted", &fakeQueries{}, errors.New("supabase returned 401"), false},
-		{"lists can't be deleted after the user is gone", &fakeQueries{unownedErr: errors.New("connection refused")}, nil, true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			srv := newAccountServer(t, tt.queries, fakeAuthenticator{deleted: new(uuid.UUID), deleteErr: tt.deleteErr})
+func TestDeleteAccountWhenSupabaseRefuses(t *testing.T) {
+	srv := newAccountServer(t, &fakeQueries{}, fakeAuthenticator{deleted: new(uuid.UUID), deleteErr: errors.New("supabase returned 401")})
 
-			status, body := do(t, http.MethodDelete, srv.URL+"/api/v1/me", "")
+	status, body := do(t, http.MethodDelete, srv.URL+"/api/v1/me", "")
 
-			if status != http.StatusInternalServerError || body != `{"error":"internal server error"}` {
-				t.Errorf("got %d %s, want 500", status, body)
-			}
-			if tt.queries.unownedRan != tt.wantListsRun {
-				t.Errorf("list cleanup ran = %v, want %v", tt.queries.unownedRan, tt.wantListsRun)
-			}
-		})
+	if status != http.StatusInternalServerError || body != `{"error":"internal server error"}` {
+		t.Errorf("got %d %s, want 500", status, body)
 	}
 }

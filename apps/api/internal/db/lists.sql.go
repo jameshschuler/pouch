@@ -88,16 +88,6 @@ func (q *Queries) DeleteListForOwner(ctx context.Context, arg DeleteListForOwner
 	return id, err
 }
 
-const deleteListsWithoutOwner = `-- name: DeleteListsWithoutOwner :exec
-delete from pouch.lists l
-where not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner')
-`
-
-func (q *Queries) DeleteListsWithoutOwner(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, deleteListsWithoutOwner)
-	return err
-}
-
 const getListForMember = `-- name: GetListForMember :one
 select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token, m.role from pouch.lists l
 join pouch.list_members m on m.list_id = l.id

@@ -46,7 +46,7 @@ func TestResetListLinksForOwner(t *testing.T) {
 	}
 }
 
-func TestDeleteListsWithoutOwner(t *testing.T) {
+func TestDeletingAUserDeletesListsTheyOwnedAlone(t *testing.T) {
 	d := newTestDB(t)
 	ctx := context.Background()
 	user, other := d.newUser(t), d.newUser(t)
@@ -59,22 +59,21 @@ func TestDeleteListsWithoutOwner(t *testing.T) {
 	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: collaborating.CollaboratorToken, UserID: user}); err != nil {
 		t.Fatal(err)
 	}
-	ownedByCollaboratorOnly := d.newList(t, user, db.ListTypeAnything)
-	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: ownedByCollaboratorOnly.CollaboratorToken, UserID: other}); err != nil {
+	ownedWithCollaborator := d.newList(t, user, db.ListTypeAnything)
+	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: ownedWithCollaborator.CollaboratorToken, UserID: other}); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := d.store.RemoveMemberForOwner(ctx, db.RemoveMemberForOwnerParams{MemberID: other, UserID: user, ShareSlug: ownedWithCollaborator.ShareSlug}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.store.JoinListByToken(ctx, db.JoinListByTokenParams{Role: db.MemberRoleEditor, Token: ownedWithCollaborator.CollaboratorToken, UserID: other}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.store.GetSharedList(ctx, ownedWithCollaborator.ShareSlug); err != nil {
+		t.Fatalf("removing a collaborator deleted the list: %v", err)
 	}
 
-	if err := d.store.DeleteListsWithoutOwner(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := d.store.GetSharedList(ctx, ownedAlone.ShareSlug); err != nil {
-		t.Fatalf("list deleted while its owner still exists: %v", err)
-	}
-
-	if _, err := d.pool.Exec(ctx, "delete from auth.users where id = $1", user); err != nil {
-		t.Fatal(err)
-	}
-	if err := d.store.DeleteListsWithoutOwner(ctx); err != nil {
+	if _, err := d.pool.Exec(ctx, "set role supabase_auth_admin; delete from auth.users where id = '"+user.String()+"'; reset role"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -84,7 +83,7 @@ func TestDeleteListsWithoutOwner(t *testing.T) {
 		kept bool
 	}{
 		{"list only they owned is deleted", ownedAlone, false},
-		{"list they owned with a collaborator is deleted", ownedByCollaboratorOnly, false},
+		{"list they owned with a collaborator is deleted", ownedWithCollaborator, false},
 		{"list with another owner is kept", ownedTogether, true},
 		{"list they collaborated on is kept", collaborating, true},
 	}
@@ -95,5 +94,20 @@ func TestDeleteListsWithoutOwner(t *testing.T) {
 				t.Errorf("kept = %v (%v), want %v", kept, err, tt.kept)
 			}
 		})
+	}
+}
+
+func TestMergeKeepsListsWhenOwnershipMoves(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	anonymous, account := d.newUser(t), d.newUser(t)
+	list := d.newList(t, anonymous, db.ListTypeAnything)
+
+	if err := d.store.MergeUser(ctx, anonymous, account); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := d.store.GetSharedList(ctx, list.ShareSlug); err != nil {
+		t.Errorf("merging deleted the list: %v", err)
 	}
 }

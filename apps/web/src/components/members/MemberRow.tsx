@@ -36,7 +36,7 @@ export function MemberRow({ member, slug, canRemove }: MemberRowProps) {
 						{member.name ? "Edit name" : "Add name"}
 					</Button>
 				)}
-				{canRemove && !member.you && (
+				{canRemove && (
 					<ConfirmDialog
 						trigger={
 							<Button variant="ghost" size="sm">

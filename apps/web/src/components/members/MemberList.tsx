@@ -1,3 +1,4 @@
+import { canRemoveMember } from "#/lib/members";
 import type { List } from "#/types/api";
 import { MemberRow } from "./MemberRow";
 
@@ -11,7 +12,7 @@ export function MemberList({ list }: { list: List }) {
 						key={member.userId}
 						member={member}
 						slug={list.shareSlug}
-						canRemove={list.role === "owner"}
+						canRemove={canRemoveMember(list.role, member)}
 					/>
 				))}
 			</ul>

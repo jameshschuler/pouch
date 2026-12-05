@@ -68,8 +68,6 @@ type fakeQueries struct {
 	removeErr  error
 	resetArgs  []db.ResetListLinksForOwnerParams
 	resetErrs  []error
-	unownedRan bool
-	unownedErr error
 	names      []db.ListNamesForListRow
 	err        error
 }
@@ -258,11 +256,6 @@ func (f *fakeQueries) ResetListLinksForOwner(_ context.Context, arg db.ResetList
 		list.CollaboratorToken = *arg.NewCollaboratorToken
 	}
 	return list, nil
-}
-
-func (f *fakeQueries) DeleteListsWithoutOwner(context.Context) error {
-	f.unownedRan = true
-	return f.unownedErr
 }
 
 func (f *fakeQueries) ListNamesForList(context.Context, uuid.UUID) ([]db.ListNamesForListRow, error) {

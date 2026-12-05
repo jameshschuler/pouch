@@ -101,9 +101,12 @@ jobs:
       - name: Foreign keys to auth.users work for pouch_api
         run: |
           user=00000000-0000-0000-0000-000000000001
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$user')"
+          coowner=00000000-0000-0000-0000-000000000002
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into auth.users (id) values ('$user'), ('$coowner')"
           list=$(psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA -c "insert into pouch.lists (title, type, share_slug, edit_token, collaborator_token) values ('Birthday', 'anything', 'ciSlug0001', 'ciEdit01', 'ciColl01') returning id")
-          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$list', '$user', 'owner')"
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$list', '$user', 'owner'), ('$list', '$coowner', 'owner')"
+          solo=$(psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -qtA -c "insert into pouch.lists (title, type, share_slug, edit_token, collaborator_token) values ('Christmas', 'anything', 'ciSlug0002', 'ciEdit02', 'ciColl02') returning id")
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$solo', '$user', 'owner')"
           if psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.list_members (list_id, user_id, role) values ('$list', '00000000-0000-0000-0000-00000000dead', 'editor')"; then
             echo "a member for a user who doesn't exist was saved"
             exit 1
@@ -114,6 +117,7 @@ jobs:
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.list_members where user_id = '$user'" | grep -qx 0
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.items where list_id = '$list' and added_by is null" | grep -qx 1
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.display_names where user_id = '$user'" | grep -qx 0
+          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.lists where id = '$solo'" | grep -qx 0
       - name: Down to zero and back up as the admin, then hand over again
         run: |
           go run ./cmd/migrate reset

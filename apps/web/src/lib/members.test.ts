@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Item, Member } from "#/types/api";
-import { addedByName, needsName, tidyName } from "./members";
+import type { Item, Member, MemberRole } from "#/types/api";
+import { addedByName, canRemoveMember, needsName, tidyName } from "./members";
 
 describe("members", () => {
 	const you: Member = { userId: "u1", name: null, role: "owner", you: true };
@@ -57,5 +57,23 @@ describe("tidyName", () => {
 		["   ", ""],
 	])("tidies %j to %j", (text, want) => {
 		expect(tidyName(text)).toBe(want);
+	});
+});
+
+describe("canRemoveMember", () => {
+	const member = (role: MemberRole, you = false): Member => ({
+		userId: "u2",
+		name: "Sam",
+		role,
+		you,
+	});
+
+	it.each<[string, MemberRole, Member, boolean]>([
+		["owner removes a collaborator", "owner", member("editor"), true],
+		["owner can't remove another owner", "owner", member("owner"), false],
+		["owner can't remove themselves", "owner", member("owner", true), false],
+		["collaborator can't remove anyone", "editor", member("editor"), false],
+	])("%s", (_, viewer, target, want) => {
+		expect(canRemoveMember(viewer, target)).toBe(want);
 	});
 });

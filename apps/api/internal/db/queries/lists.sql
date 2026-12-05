@@ -96,6 +96,3 @@ from pouch.list_members m
 where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
 returning l.*;
 
--- name: DeleteListsWithoutOwner :exec
-delete from pouch.lists l
-where not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner');
