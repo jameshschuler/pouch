@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ResetLinkButton } from "#/components/lists/ResetLinkButton";
 import { LinkField } from "#/components/shared/LinkField";
 import { buttonVariants } from "#/components/ui/button";
 import {
@@ -11,12 +12,14 @@ import { useAuthUser } from "#/hooks/useAuthUser";
 import { listLinkUrl } from "#/lib/edit-links";
 
 interface EditLinkDialogProps {
+	slug: string;
 	editToken: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
 
 export function EditLinkDialog({
+	slug,
 	editToken,
 	open,
 	onOpenChange,
@@ -31,10 +34,13 @@ export function EditLinkDialog({
 						Open on another device
 					</DialogTitle>
 				</DialogHeader>
-				<LinkField
-					label="Edit link"
-					url={listLinkUrl("edit", window.location.origin, editToken)}
-				/>
+				<div className="flex flex-col gap-1">
+					<LinkField
+						label="Edit link"
+						url={listLinkUrl("edit", window.location.origin, editToken)}
+					/>
+					<ResetLinkButton slug={slug} link="edit" />
+				</div>
 				{user?.is_anonymous && (
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<p className="text-base text-muted-foreground">

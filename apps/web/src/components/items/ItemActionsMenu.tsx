@@ -1,4 +1,12 @@
-import { EllipsisIcon } from "lucide-react";
+import {
+	CheckIcon,
+	EllipsisIcon,
+	PencilIcon,
+	PinIcon,
+	PinOffIcon,
+	RotateCcwIcon,
+	Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { Button } from "#/components/ui/button";
 import {
@@ -60,7 +68,12 @@ export function ItemActionsMenu({
 							setBought.mutate({ itemId: item.id, bought: !bought })
 						}
 					>
-						{bought ? "Mark as not bought" : "Mark as bought"}
+						{bought ? (
+							<RotateCcwIcon className="text-muted-foreground" />
+						) : (
+							<CheckIcon className="text-muted-foreground" />
+						)}
+						{bought ? "Undo purchased" : "Mark as purchased"}
 					</DropdownMenuItem>
 					{canChange && !bought && (
 						<DropdownMenuItem
@@ -69,11 +82,17 @@ export function ItemActionsMenu({
 								pinItem.mutate({ itemId: item.id, pinned: !pinned })
 							}
 						>
+							{pinned ? (
+								<PinOffIcon className="text-muted-foreground" />
+							) : (
+								<PinIcon className="text-muted-foreground" />
+							)}
 							{pinned ? "Unpin" : "Pin to top"}
 						</DropdownMenuItem>
 					)}
 					{canChange && item.source === "manual" && (
 						<DropdownMenuItem onClick={() => setDialog("edit")}>
+							<PencilIcon className="text-muted-foreground" />
 							Edit
 						</DropdownMenuItem>
 					)}
@@ -82,6 +101,7 @@ export function ItemActionsMenu({
 							variant="destructive"
 							onClick={() => setDialog("remove")}
 						>
+							<Trash2Icon />
 							Remove
 						</DropdownMenuItem>
 					)}

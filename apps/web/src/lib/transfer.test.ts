@@ -25,6 +25,7 @@ const book: Item = {
 	pinnedAt: null,
 	notes: "Board book, please",
 	boughtAt: "2026-11-29T10:00:00Z",
+	addedBy: null,
 	addedByYou: true,
 	createdAt: "2026-11-28T09:30:00Z",
 };
@@ -47,11 +48,11 @@ describe("itemsToCsv and readImportCsv", () => {
 		]);
 	});
 
-	it("writes a header and marks bought items", () => {
+	it("writes a header and marks purchased items", () => {
 		const [header, row] = itemsToCsv([book]).split("\r\n");
 
 		expect(header).toBe(
-			"Title,Authors,Year,ISBN,Link,Note,Bought,Open Library work,Cover",
+			"Title,Authors,Year,ISBN,Link,Note,Purchased,Open Library work,Cover",
 		);
 		expect(row).toContain(",Yes,OL151798W,");
 	});

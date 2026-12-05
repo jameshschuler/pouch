@@ -1,4 +1,11 @@
-import { EllipsisIcon } from "lucide-react";
+import {
+	CopyIcon,
+	DownloadIcon,
+	EllipsisIcon,
+	PencilIcon,
+	SmartphoneIcon,
+	Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import { EditLinkDialog } from "#/components/edit-links/EditLinkDialog";
 import { CopyItemsDialog } from "#/components/items/CopyItemsDialog";
@@ -36,9 +43,10 @@ export function ListActionsMenu({ list }: { list: List }) {
 				>
 					<EllipsisIcon />
 				</DropdownMenuTrigger>
-				<DropdownMenuContent align="end" className="w-52">
+				<DropdownMenuContent align="end" className="w-64">
 					{list.role === "owner" && (
 						<DropdownMenuItem onClick={() => setDialog("rename")}>
+							<PencilIcon className="text-muted-foreground" />
 							Rename
 						</DropdownMenuItem>
 					)}
@@ -51,16 +59,19 @@ export function ListActionsMenu({ list }: { list: List }) {
 							)
 						}
 					>
+						<DownloadIcon className="text-muted-foreground" />
 						Export
 					</DropdownMenuItem>
 					<DropdownMenuItem
 						disabled={list.items.length === 0}
 						onClick={() => setDialog("copy")}
 					>
+						<CopyIcon className="text-muted-foreground" />
 						Copy
 					</DropdownMenuItem>
 					{list.editToken && (
 						<DropdownMenuItem onClick={() => setDialog("edit-link")}>
+							<SmartphoneIcon className="text-muted-foreground" />
 							Open on another device
 						</DropdownMenuItem>
 					)}
@@ -71,6 +82,7 @@ export function ListActionsMenu({ list }: { list: List }) {
 								variant="destructive"
 								onClick={() => setDialog("delete")}
 							>
+								<Trash2Icon />
 								Delete
 							</DropdownMenuItem>
 						</>
@@ -79,6 +91,7 @@ export function ListActionsMenu({ list }: { list: List }) {
 			</DropdownMenu>
 			{list.editToken && (
 				<EditLinkDialog
+					slug={list.shareSlug}
 					editToken={list.editToken}
 					open={dialog === "edit-link"}
 					onOpenChange={closeOn}

@@ -62,14 +62,20 @@ type itemResponse struct {
 	PinnedAt       *time.Time    `json:"pinnedAt"`
 	Notes          *string       `json:"notes"`
 	BoughtAt       *time.Time    `json:"boughtAt"`
+	AddedBy        *uuid.UUID    `json:"addedBy"`
 	AddedByYou     bool          `json:"addedByYou"`
 	CreatedAt      time.Time     `json:"createdAt"`
 }
 
+// newItemResponse shows who added the item only to members. Givers pass uuid.Nil as the viewer.
 func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 	var store *string
 	if item.URL != nil {
 		store = optional(weblink.Store(*item.URL, deref(item.SiteName)))
+	}
+	var addedBy *uuid.UUID
+	if viewer != uuid.Nil {
+		addedBy = item.AddedBy
 	}
 	return itemResponse{
 		ID:            item.ID,
@@ -87,6 +93,7 @@ func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 		PinnedAt:      item.PinnedAt,
 		Notes:         item.Notes,
 		BoughtAt:      item.BoughtAt,
+		AddedBy:       addedBy,
 		AddedByYou:    viewer != uuid.Nil && item.AddedBy != nil && *item.AddedBy == viewer,
 		CreatedAt:     item.CreatedAt,
 	}

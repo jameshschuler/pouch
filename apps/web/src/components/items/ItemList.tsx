@@ -68,7 +68,7 @@ export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
 					))}
 			{bought.length > 0 && (
 				<ItemSection
-					title="Bought"
+					title="Purchased"
 					items={bought}
 					slug={slug}
 					viewer={viewer}

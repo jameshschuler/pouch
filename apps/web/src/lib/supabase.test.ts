@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const auth = vi.hoisted(() => ({
 	getSession: vi.fn(),
 	signInAnonymously: vi.fn(),
+	signOut: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
 	createClient: () => ({ auth }),
 }));
 
-const { ensureSession } = await import("./supabase");
+const { ensureSession, startFresh } = await import("./supabase");
 
 const session = { access_token: "token-123" } as Session;
 
@@ -94,5 +95,27 @@ describe("ensureSession", () => {
 		await expect(ensureSession()).rejects.toThrow(
 			"Anonymous sign-in returned no session",
 		);
+	});
+});
+
+describe("startFresh", () => {
+	it("signs out this browser and starts an anonymous session", async () => {
+		auth.signOut.mockResolvedValue({ error: null });
+		auth.signInAnonymously.mockResolvedValue({
+			data: { session },
+			error: null,
+		});
+
+		await startFresh();
+
+		expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+		expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
+	});
+
+	it("stops when signing out fails", async () => {
+		auth.signOut.mockResolvedValue({ error: new Error("network down") });
+
+		await expect(startFresh()).rejects.toThrow("network down");
+		expect(auth.signInAnonymously).not.toHaveBeenCalled();
 	});
 });

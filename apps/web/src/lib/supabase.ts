@@ -18,6 +18,14 @@ export function ensureSession(): Promise<Session> {
 	return pending;
 }
 
+export async function startFresh(): Promise<void> {
+	const { error } = await supabase.auth.signOut({ scope: "local" });
+	if (error) {
+		throw error;
+	}
+	await ensureSession();
+}
+
 async function storedOrAnonymousSession(): Promise<Session> {
 	const { data } = await supabase.auth.getSession();
 	if (data.session) {

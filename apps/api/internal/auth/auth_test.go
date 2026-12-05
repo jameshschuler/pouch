@@ -11,8 +11,9 @@ import (
 )
 
 const (
-	testKey   = "sb_publishable_test"
-	goodToken = "good-token"
+	testKey    = "sb_publishable_test"
+	testSecret = "sb_secret_test"
+	goodToken  = "good-token"
 )
 
 var (
@@ -61,7 +62,7 @@ func TestMiddleware(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			supabase := NewSupabase(fakeSupabase(t, tt.supabaseStatus, tt.supabaseUser).URL+"/", testKey)
+			supabase := NewSupabase(fakeSupabase(t, tt.supabaseStatus, tt.supabaseUser).URL+"/", testKey, testSecret)
 
 			var got User
 			next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +90,7 @@ func TestMiddleware(t *testing.T) {
 }
 
 func TestMiddlewareClientCanceled(t *testing.T) {
-	supabase := NewSupabase(fakeSupabase(t, http.StatusOK, anonymousUser).URL, testKey)
+	supabase := NewSupabase(fakeSupabase(t, http.StatusOK, anonymousUser).URL, testKey, testSecret)
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Error("next handler called for a canceled request")
 	})
@@ -103,5 +104,37 @@ func TestMiddlewareClientCanceled(t *testing.T) {
 
 	if rec.Body.Len() != 0 {
 		t.Errorf("body = %q, want no response for a canceled request", rec.Body.String())
+	}
+}
+
+func TestDeleteUser(t *testing.T) {
+	tests := []struct {
+		name           string
+		supabaseStatus int
+		wantErr        bool
+	}{
+		{"deleted", http.StatusOK, false},
+		{"already gone", http.StatusNotFound, false},
+		{"rejected key", http.StatusUnauthorized, true},
+		{"supabase down", http.StatusServiceUnavailable, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotPath, gotMethod, gotKey string
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath, gotMethod, gotKey = r.URL.Path, r.Method, r.Header.Get("apikey")
+				w.WriteHeader(tt.supabaseStatus)
+			}))
+			t.Cleanup(srv.Close)
+
+			err := NewSupabase(srv.URL, testKey, testSecret).DeleteUser(context.Background(), testUserID)
+
+			if (err != nil) != tt.wantErr {
+				t.Errorf("err = %v, want error %v", err, tt.wantErr)
+			}
+			if gotMethod != http.MethodDelete || gotPath != "/auth/v1/admin/users/"+testUserID.String() || gotKey != testSecret {
+				t.Errorf("request = %s %s with apikey %q, want DELETE of the user with the secret key", gotMethod, gotPath, gotKey)
+			}
+		})
 	}
 }

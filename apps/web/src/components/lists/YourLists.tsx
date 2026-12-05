@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
+import { SaveListsNotice } from "#/components/account/SaveListsNotice";
 import { ErrorState } from "#/components/shared/ErrorState";
 import { Button } from "#/components/ui/button";
+import { useSaveListsNudge } from "#/hooks/useSaveListsNudge";
 import { groupByRecency } from "#/lib/lists";
 import { listsQuery } from "#/lib/queries";
 import { ImportListDialog } from "./ImportListDialog";
@@ -12,6 +14,7 @@ import { NewListDialog } from "./NewListDialog";
 
 export function YourLists() {
 	const { data: lists, error, isPending, refetch } = useQuery(listsQuery);
+	const nudge = useSaveListsNudge((lists?.length ?? 0) > 0);
 
 	return (
 		<section className="flex flex-col gap-6">
@@ -37,6 +40,7 @@ export function YourLists() {
 					</div>
 				)}
 			</div>
+			{nudge.show && <SaveListsNotice onDismiss={nudge.dismiss} />}
 			{lists ? (
 				lists.length === 0 ? (
 					<ListsEmptyState />

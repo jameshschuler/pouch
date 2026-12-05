@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -17,6 +18,10 @@ type rejectingAuthenticator struct{}
 
 func (rejectingAuthenticator) Verify(context.Context, string) (auth.User, error) {
 	return auth.User{}, auth.ErrInvalidToken
+}
+
+func (rejectingAuthenticator) DeleteUser(context.Context, uuid.UUID) error {
+	return nil
 }
 
 func (rejectingAuthenticator) Middleware(http.Handler) http.Handler {

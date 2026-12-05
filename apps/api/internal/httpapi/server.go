@@ -16,6 +16,7 @@ import (
 type Authenticator interface {
 	Middleware(http.Handler) http.Handler
 	Verify(ctx context.Context, token string) (auth.User, error)
+	DeleteUser(ctx context.Context, id uuid.UUID) error
 }
 
 type ListStore interface {
@@ -26,8 +27,12 @@ type ListStore interface {
 	GetSharedList(ctx context.Context, shareSlug string) (db.List, error)
 	JoinListByToken(ctx context.Context, arg db.JoinListByTokenParams) (string, error)
 	RenameListForOwner(ctx context.Context, arg db.RenameListForOwnerParams) (db.List, error)
+	ResetListLinksForOwner(ctx context.Context, arg db.ResetListLinksForOwnerParams) (db.List, error)
 	DeleteListForOwner(ctx context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error)
+	ListMembersForList(ctx context.Context, listID uuid.UUID) ([]db.ListMembersForListRow, error)
+	RemoveMemberForOwner(ctx context.Context, arg db.RemoveMemberForOwnerParams) (uuid.UUID, error)
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
+	ListNamesForList(ctx context.Context, listID uuid.UUID) ([]db.ListNamesForListRow, error)
 	AddItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
 	EditItem(ctx context.Context, arg db.UpdateItemForMemberParams) (db.Item, error)
@@ -37,6 +42,8 @@ type ListStore interface {
 	ListPendingPreviews(ctx context.Context, listID uuid.UUID) ([]uuid.UUID, error)
 	ImportList(ctx context.Context, list db.CreateListParams, items []db.CreateItemParams) (db.CreateListRow, error)
 	MergeUser(ctx context.Context, from, to uuid.UUID) error
+	GetDisplayName(ctx context.Context, userID uuid.UUID) (string, error)
+	SetDisplayName(ctx context.Context, arg db.SetDisplayNameParams) (string, error)
 }
 
 type Server struct {
@@ -65,7 +72,9 @@ func NewHandler(lists ListStore, authenticator Authenticator, wakePreviews func(
 
 		r.Group(func(r chi.Router) {
 			r.Use(authenticator.Middleware)
-			r.Get("/me", getMe)
+			r.Get("/me", handle(s.getMe))
+			r.Put("/me/name", handle(s.setName))
+			r.Delete("/me", handle(s.deleteAccount))
 			r.Post("/me/merge", handle(s.mergeUser))
 			r.Get("/lists", handle(s.listLists))
 			r.Post("/lists", handle(s.createList))
@@ -73,6 +82,8 @@ func NewHandler(lists ListStore, authenticator Authenticator, wakePreviews func(
 			r.Get("/lists/{slug}", handle(s.getList))
 			r.Patch("/lists/{slug}", handle(s.renameList))
 			r.Delete("/lists/{slug}", handle(s.deleteList))
+			r.Post("/lists/{slug}/links/reset", handle(s.resetLink))
+			r.Delete("/lists/{slug}/members/{userID}", handle(s.removeMember))
 			r.Post("/lists/{slug}/items", handle(s.createItem))
 			r.Post("/lists/{slug}/items/copy", handle(s.copyItems))
 			r.Patch("/lists/{slug}/items/{itemID}", handle(s.updateItem))

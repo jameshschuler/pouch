@@ -105,6 +105,7 @@ describe("splitBought", () => {
 		pinnedAt: null,
 		notes: null,
 		boughtAt,
+		addedBy: null,
 		addedByYou: false,
 		createdAt: "2026-11-28T09:30:00Z",
 	});
@@ -180,6 +181,7 @@ describe("splitPinned", () => {
 		pinnedAt,
 		notes: null,
 		boughtAt: null,
+		addedBy: null,
 		addedByYou: false,
 		createdAt: "2026-11-28T09:30:00Z",
 	});
@@ -219,6 +221,7 @@ describe("groupByStore", () => {
 		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
+		addedBy: null,
 		addedByYou: false,
 		createdAt: "2026-11-28T09:30:00Z",
 	});
@@ -281,6 +284,7 @@ describe("replaceItem", () => {
 		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
+		addedBy: null,
 		addedByYou: false,
 		createdAt: "2026-11-28T09:30:00Z",
 	});
@@ -327,6 +331,7 @@ describe("canChangeItem", () => {
 		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
+		addedBy: null,
 		addedByYou,
 		createdAt: "2026-11-28T09:30:00Z",
 	});

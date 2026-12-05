@@ -64,7 +64,7 @@
 - **Use `cn()` for conditional classes.** Import it from the `cn` package, as the `ui/` primitives do. Never build class strings with template literals or `+`.
 - **Cover every interactive state.** Hover, `focus-visible` (match the primitives' ring), disabled, and pending. Disable submit buttons while a mutation runs.
 - **Comfortable, not cramped.** Use `p-4` inside cards and `gap-2` to `gap-4` between items. Larger spacing is for separating page sections.
-- **Icons only where they help.** Use them for primary actions, status and navigation. Don't put an icon on every heading, row or button.
+- **Icons only where they help.** Use them for primary actions, status, navigation and dropdown menu items. Every item in a dropdown menu gets one: muted (`text-muted-foreground`) for normal items, and the default red for destructive ones. Don't put an icon on every heading, row or button.
 - **Defend against real data.** Use `min-w-0` and `truncate` (or wrapping) on text in flex rows, `tabular-nums` on numbers that change, and `whitespace-nowrap` on short values. Long book titles and author lists are the usual offenders. Check layouts at 375px wide.
 - **Loading, error and empty states are part of the feature.** Every data view handles all three. A page that needs several queries loads them in its route loader so it shows one loading state and one error state.
 - **Use real copy.** No lorem ipsum or "Title goes here". Sample data and empty states use the product's own words and real books.
