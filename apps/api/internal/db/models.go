@@ -165,6 +165,59 @@ func (e MemberRole) Valid() bool {
 	return false
 }
 
+type PreviewStatus string
+
+const (
+	PreviewStatusQueued PreviewStatus = "queued"
+	PreviewStatusDone   PreviewStatus = "done"
+	PreviewStatusFailed PreviewStatus = "failed"
+)
+
+func (e *PreviewStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = PreviewStatus(s)
+	case string:
+		*e = PreviewStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for PreviewStatus: %T", src)
+	}
+	return nil
+}
+
+type NullPreviewStatus struct {
+	PreviewStatus PreviewStatus `json:"pouchPreviewStatus"`
+	Valid         bool          `json:"valid"` // Valid is true if PreviewStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullPreviewStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.PreviewStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.PreviewStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullPreviewStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.PreviewStatus), nil
+}
+
+func (e PreviewStatus) Valid() bool {
+	switch e {
+	case PreviewStatusQueued,
+		PreviewStatusDone,
+		PreviewStatusFailed:
+		return true
+	}
+	return false
+}
+
 type Item struct {
 	ID            uuid.UUID  `json:"id"`
 	ListID        uuid.UUID  `json:"listId"`
@@ -182,6 +235,24 @@ type Item struct {
 	BoughtAt      *time.Time `json:"boughtAt"`
 	AddedBy       *uuid.UUID `json:"addedBy"`
 	ISBN          *string    `json:"isbn"`
+	PriceCents    *int64     `json:"priceCents"`
+	Currency      *string    `json:"currency"`
+	SiteName      *string    `json:"siteName"`
+	TitleFromLink bool       `json:"titleFromLink"`
+	PinnedAt      *time.Time `json:"pinnedAt"`
+}
+
+type LinkPreviewJob struct {
+	ID          uuid.UUID     `json:"id"`
+	ItemID      uuid.UUID     `json:"itemId"`
+	URL         string        `json:"url"`
+	Status      PreviewStatus `json:"status"`
+	Attempts    int32         `json:"attempts"`
+	RunAfter    time.Time     `json:"runAfter"`
+	LockedUntil *time.Time    `json:"lockedUntil"`
+	LastError   *string       `json:"lastError"`
+	CreatedAt   time.Time     `json:"createdAt"`
+	UpdatedAt   time.Time     `json:"updatedAt"`
 }
 
 type List struct {

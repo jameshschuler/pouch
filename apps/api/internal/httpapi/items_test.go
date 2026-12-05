@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
@@ -33,7 +34,7 @@ func TestGetListIncludesItems(t *testing.T) {
 	if queries.itemsList != listID {
 		t.Errorf("items list = %s, want %s", queries.itemsList, listID)
 	}
-	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"isbn":null,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"store":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
+	want := `"items":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","source":"openlibrary","workId":"OL151798W","title":"Goodnight Moon","authors":["Margaret Wise Brown"],"publishedYear":1947,"isbn":null,"imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg","url":null,"store":null,"priceCents":null,"currency":null,"previewPending":false,"pinnedAt":null,"notes":null,"boughtAt":null,"addedByYou":false,"createdAt":"2026-11-28T09:30:00Z"}]`
 	if !strings.Contains(body, want) {
 		t.Errorf("body = %s, want it to contain %s", body, want)
 	}
@@ -79,8 +80,101 @@ func TestCreateManualItem(t *testing.T) {
 	if got.URL == nil || *got.URL != "https://example.com/rings" {
 		t.Errorf("url = %v, want it trimmed", got.URL)
 	}
-	if !strings.Contains(body, `"store":"example.com"`) {
-		t.Errorf("body = %s, want the store", body)
+	if !strings.Contains(body, `"store":"example"`) || !strings.Contains(body, `"previewPending":true`) {
+		t.Errorf("body = %s, want the store and a pending preview", body)
+	}
+	if queries.wakes != 1 {
+		t.Errorf("woke the preview worker %d times, want 1", queries.wakes)
+	}
+}
+
+func TestItemPrices(t *testing.T) {
+	tests := []struct {
+		name      string
+		listType  db.ListType
+		body      string
+		wantErr   string
+		wantCents int64
+	}{
+		{"price with a currency", db.ListTypeAnything, `{"title":"Rings","priceCents":4500,"currency":"USD"}`, "", 4500},
+		{"free", db.ListTypeAnything, `{"title":"Rings","priceCents":0,"currency":"USD"}`, "", 0},
+		{"negative", db.ListTypeAnything, `{"title":"Rings","priceCents":-1,"currency":"USD"}`, "price must be between 0 and 1,000,000", 0},
+		{"too big", db.ListTypeAnything, `{"title":"Rings","priceCents":100000001,"currency":"USD"}`, "price must be between 0 and 1,000,000", 0},
+		{"no currency", db.ListTypeAnything, `{"title":"Rings","priceCents":4500}`, "currency must be a 3-letter code like USD", 0},
+		{"lowercase currency", db.ListTypeAnything, `{"title":"Rings","priceCents":4500,"currency":"usd"}`, "currency must be a 3-letter code like USD", 0},
+		{"book", db.ListTypeBooks, `{"title":"Goodnight Moon","priceCents":899,"currency":"USD"}`, "books can't have a price", 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{listType: tt.listType}
+			srv := newTestServerWith(t, queries)
+
+			for _, method := range []string{http.MethodPost, http.MethodPatch} {
+				path := itemsURL(srv.URL)
+				if method == http.MethodPatch {
+					path += "/" + itemID.String()
+				}
+				status, body := do(t, method, path, tt.body)
+
+				if tt.wantErr != "" {
+					if status != http.StatusBadRequest || body != `{"error":"`+tt.wantErr+`"}` {
+						t.Errorf("%s: got %d %s, want %s", method, status, body, tt.wantErr)
+					}
+					continue
+				}
+				if status >= 300 {
+					t.Fatalf("%s: status = %d (body %s)", method, status, body)
+				}
+			}
+			if tt.wantErr == "" && (queries.newItem.PriceCents == nil || *queries.newItem.PriceCents != tt.wantCents || *queries.updateItem.PriceCents != tt.wantCents) {
+				t.Errorf("saved %+v / %+v, want %d cents", queries.newItem.PriceCents, queries.updateItem.PriceCents, tt.wantCents)
+			}
+		})
+	}
+}
+
+func TestCreateManualItemRemembersANameFromTheLink(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"name from the link", `{"title":"Wooden stacking rings","url":"https://example.com/wooden-stacking-rings","titleFromLink":true}`, true},
+		{"typed name", `{"title":"Rings for Theo","url":"https://example.com/wooden-stacking-rings"}`, false},
+		{"no link", `{"title":"Rings","titleFromLink":true}`, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			queries := &fakeQueries{listType: db.ListTypeAnything}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, http.MethodPost, itemsURL(srv.URL), tt.body)
+
+			if status != http.StatusCreated {
+				t.Fatalf("status = %d (body %s)", status, body)
+			}
+			if queries.newItem.TitleFromLink != tt.want {
+				t.Errorf("titleFromLink = %v, want %v", queries.newItem.TitleFromLink, tt.want)
+			}
+		})
+	}
+}
+
+func TestGetListShowsPricesStoresAndPendingPreviews(t *testing.T) {
+	link, site, price, currency := "https://kinderplanetcompany.com/products/bib", "Kinder Planet Company", int64(1800), "USD"
+	queries := &fakeQueries{
+		items:   []db.Item{{ID: itemID, Source: db.ItemSourceManual, Title: "Cat print bib", Authors: []string{}, URL: &link, SiteName: &site, PriceCents: &price, Currency: &currency, CreatedAt: createdAt}},
+		pending: []uuid.UUID{itemID},
+	}
+	srv := newTestServerWith(t, queries)
+
+	_, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists/"+shareSlug, "")
+
+	want := `"store":"Kinder Planet Company","priceCents":1800,"currency":"USD","previewPending":true`
+	if !strings.Contains(body, want) {
+		t.Errorf("body = %s, want it to contain %s", body, want)
 	}
 }
 
@@ -263,6 +357,57 @@ func TestUpdateItemRejects(t *testing.T) {
 
 			if status != tt.wantStatus || body != tt.wantBody {
 				t.Errorf("got %d %s, want %d %s", status, body, tt.wantStatus, tt.wantBody)
+			}
+		})
+	}
+}
+
+func TestSetPinned(t *testing.T) {
+	tests := []struct {
+		method     string
+		wantPinned bool
+		wantBody   string
+	}{
+		{http.MethodPut, true, `"pinnedAt":"2026-11-28T09:30:00Z"`},
+		{http.MethodDelete, false, `"pinnedAt":null`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.method, func(t *testing.T) {
+			queries := &fakeQueries{}
+			srv := newTestServerWith(t, queries)
+
+			status, body := do(t, tt.method, itemsURL(srv.URL)+"/"+itemID.String()+"/pin", "")
+
+			if status != http.StatusOK || !strings.Contains(body, tt.wantBody) {
+				t.Fatalf("got %d %s, want 200 with %s", status, body, tt.wantBody)
+			}
+			want := db.SetItemPinnedForMemberParams{Pinned: tt.wantPinned, ID: itemID, ShareSlug: shareSlug, UserID: testUser.ID}
+			if *queries.pinArgs != want {
+				t.Errorf("params = %+v, want %+v", *queries.pinArgs, want)
+			}
+		})
+	}
+}
+
+func TestSetPinnedNotFound(t *testing.T) {
+	tests := []struct {
+		name string
+		path string
+		err  error
+	}{
+		{"missing or someone else's", itemID.String(), pgx.ErrNoRows},
+		{"bad item id", "not-an-id", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newTestServerWith(t, &fakeQueries{updateErr: tt.err})
+
+			status, body := do(t, http.MethodPut, itemsURL(srv.URL)+"/"+tt.path+"/pin", "")
+
+			if status != http.StatusNotFound || body != `{"error":"item not found"}` {
+				t.Errorf("got %d %s, want 404", status, body)
 			}
 		})
 	}

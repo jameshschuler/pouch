@@ -11,13 +11,13 @@ On an Anything list, pasting a shop link fills in a name from the link itself (`
 
 ## What we can and can't get
 
-Most product pages already carry the details in their HTML for link unfurlers like iMessage and Slack: Open Graph tags (`og:title`, `og:image`), `schema.org/Product` JSON-LD (name, image, price, currency), and on Shopify stores a public `/products/<handle>.json`. A plain HTTP fetch reads all of these with no browser.
+Most product pages already carry the details in their HTML for link unfurlers like iMessage and Slack: Open Graph tags (`og:title`, `og:image`) and `schema.org/Product` JSON-LD (name, image, price, currency). A plain HTTP fetch reads both with no browser. Shopify stores also have a public `/products/<handle>.json`, but their pages carry the same JSON-LD, so it isn't used.
 
 A headless browser (Playwright) helps when a page builds those details in JavaScript. It does not get past real bot protection (Cloudflare, Akamai, PerimeterX), which flags headless Chromium on datacenter IPs like Render's. It also needs 300 to 500 MB of memory per browser, which doesn't fit next to the API on Render's free 512 MB plan.
 
 So this spec fetches in two stages and builds only the first now:
 
-1. **Plain fetch (now):** fetch the page, read Open Graph, JSON-LD and the Shopify product JSON.
+1. **Plain fetch (now):** fetch the page and read its Open Graph tags and JSON-LD.
 2. **Playwright (later):** a separate worker that retries the jobs stage 1 couldn't fill. Build it only if stage 1's hit rate on real links is too low, since it needs a paid Render background worker (from about $7 a month) with Chromium installed.
 
 ## Queue
@@ -44,7 +44,8 @@ create index link_preview_jobs_due_idx on pouch.link_preview_jobs (run_after) wh
 
 Row-level security on and access revoked from `anon` and `authenticated`, like every table.
 
-- **Enqueue:** creating an item with a link inserts its job in the same transaction. Copying and importing items do the same.
+- **Enqueue:** creating an item with a link inserts its job in the same transaction. Importing does the same, and so does editing an item's link. Removing the link drops the job. Copies keep the source item's picture, price and store, so they aren't fetched again.
+- **Stale runs:** a job queued again while its page is being fetched keeps the newer run. Finishing, retrying or failing only touches the job if it still holds the same claim.
 - **Claim:** a worker takes the oldest due job with `for update skip locked` and sets `locked_until` to 2 minutes from now. If the worker dies mid-job, the job becomes claimable again once that passes. Several workers can run without taking the same job.
 - **Retry:** on a timeout, a 5xx or a 429, try again after 1 minute, then 10 minutes, then 1 hour, honouring `Retry-After` when the store sends it. After 4 attempts, or on a 403 or 404, mark the job `failed`.
 - **Cleanup:** delete `done` and `failed` jobs older than 30 days.
@@ -62,18 +63,20 @@ The URL comes from a user, so the fetch must not reach inside our network:
 - Only `http` and `https`, on ports 80 and 443.
 - Resolve the host and refuse private, loopback, link-local and metadata addresses (`10.0.0.0/8`, `127.0.0.0/8`, `169.254.0.0/16`, `::1` and so on), and check again on every redirect.
 - At most 5 redirects, a 10-second timeout, and only the first 2 MB of the body.
-- `User-Agent: Pouch link preview (<CONTACT_EMAIL>)`, where `CONTACT_EMAIL` is an API setting on Render, so sites that see unusual traffic can reach us instead of blocking us.
+- `User-Agent: Pouch link preview (<CONTACT_EMAIL>)`, where `CONTACT_EMAIL` is an API setting on Render, so sites that see unusual traffic can reach us instead of blocking us. Without the setting, the email is left out.
 
 ## What we save
 
-New columns on `items`: `price_cents int`, `currency text`, and `description text`. A preview fills:
+New columns on `items`: `price_cents bigint`, `currency text`, `site_name text` and `title_from_link boolean`. A preview fills:
 
-- **Picture:** `image_url`, only if it's an `https` URL. We link to the store's image rather than copying it.
-- **Price and currency:** from JSON-LD or the Shopify JSON. Never guessed from page text.
-- **Description:** the first 300 characters of the product description.
-- **Name:** only if the person kept the name we filled in from the link. The API records that as `title_from_link` when the item is created, by comparing the submitted name with what `nameFromLink` would give. A name someone typed is never replaced.
+- **Picture:** `image_url`, only if it's an `https` URL. We link to the store's image rather than copying it. If the product data's image isn't usable, the Open Graph image is tried next.
+- **Price and currency:** from JSON-LD or the Open Graph price tags. Never guessed from page text, and never without a currency.
+- **Shop name:** `site_name`, from `og:site_name`. The item's store label uses a known name first (Amazon, Old Navy), then this, then the domain without its ending (`darntough`).
+- **Name:** only if the person kept the name we filled in from the link. The web app sends `titleFromLink` when it does, and the API saves it as `title_from_link`. The page's `<title>` is never used as a name: it's full of shop names and categories ("Amazon.com: … : Electronics").
 
-A preview never overwrites notes.
+A preview never overwrites notes. Changing an item's link clears the old preview and queues a new one.
+
+Not saved: the product description. Nothing shows it yet.
 
 ## Web app
 

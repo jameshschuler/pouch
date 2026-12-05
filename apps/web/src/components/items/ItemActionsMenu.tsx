@@ -7,6 +7,7 @@ import {
 	DropdownMenuItem,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { usePinItem } from "#/hooks/usePinItem";
 import { useSetBought } from "#/hooks/useSetBought";
 import type { Item, ListType } from "#/types/api";
 import { EditItemDialog } from "./EditItemDialog";
@@ -29,7 +30,9 @@ export function ItemActionsMenu({
 }: ItemActionsMenuProps) {
 	const [dialog, setDialog] = useState<OpenDialog>(null);
 	const setBought = useSetBought(slug);
+	const pinItem = usePinItem(slug);
 	const bought = item.boughtAt !== null;
+	const pinned = item.pinnedAt !== null;
 	const closeOn = (open: boolean) => {
 		if (!open) {
 			setDialog(null);
@@ -59,6 +62,16 @@ export function ItemActionsMenu({
 					>
 						{bought ? "Mark as not bought" : "Mark as bought"}
 					</DropdownMenuItem>
+					{canChange && !bought && (
+						<DropdownMenuItem
+							disabled={pinItem.isPending}
+							onClick={() =>
+								pinItem.mutate({ itemId: item.id, pinned: !pinned })
+							}
+						>
+							{pinned ? "Unpin" : "Pin to top"}
+						</DropdownMenuItem>
+					)}
 					{canChange && item.source === "manual" && (
 						<DropdownMenuItem onClick={() => setDialog("edit")}>
 							Edit
@@ -74,7 +87,7 @@ export function ItemActionsMenu({
 					)}
 				</DropdownMenuContent>
 			</DropdownMenu>
-			{setBought.error && (
+			{(setBought.error || pinItem.error) && (
 				<p role="alert" className="text-xs text-destructive">
 					Couldn't save
 				</p>

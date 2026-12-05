@@ -48,3 +48,8 @@ sql:
           pouch_item_source: ItemSource
           pouch_item_source_manual: ItemSourceManual
           pouch_item_source_openlibrary: ItemSourceOpenLibrary
+          pouch_link_preview_job: LinkPreviewJob
+          pouch_preview_status: PreviewStatus
+          pouch_preview_status_queued: PreviewStatusQueued
+          pouch_preview_status_done: PreviewStatusDone
+          pouch_preview_status_failed: PreviewStatusFailed

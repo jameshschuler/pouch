@@ -17,7 +17,7 @@ var (
 
 func newMergeServer(t *testing.T, queries *fakeQueries, authenticator fakeAuthenticator) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(NewHandler(queries, authenticator, []string{allowedOrigin}))
+	srv := httptest.NewServer(NewHandler(queries, authenticator, queries.wake, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 	return srv
 }

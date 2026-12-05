@@ -46,7 +46,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 
 func newTestServerWith(t *testing.T, queries *fakeQueries) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(NewHandler(queries, fakeAuthenticator{user: testUser}, []string{allowedOrigin}))
+	srv := httptest.NewServer(NewHandler(queries, fakeAuthenticator{user: testUser}, queries.wake, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 	return srv
 }

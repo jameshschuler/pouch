@@ -31,11 +31,86 @@ func (s *Store) ImportList(ctx context.Context, list CreateListParams, items []C
 	}
 	for _, item := range items {
 		item.ListID = created.ID
-		if _, err := q.CreateItem(ctx, item); err != nil {
+		if _, err := createItemWithPreview(ctx, q, item); err != nil {
 			return CreateListRow{}, fmt.Errorf("add %q: %w", item.Title, err)
 		}
 	}
 	return created, tx.Commit(ctx)
+}
+
+func (s *Store) AddItem(ctx context.Context, params CreateItemParams) (Item, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Item{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	item, err := createItemWithPreview(ctx, s.WithTx(tx), params)
+	if err != nil {
+		return Item{}, err
+	}
+	return item, tx.Commit(ctx)
+}
+
+func (s *Store) EditItem(ctx context.Context, params UpdateItemForMemberParams) (Item, error) {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return Item{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.WithTx(tx)
+	edited, err := q.UpdateItemForMember(ctx, params)
+	if err != nil {
+		return Item{}, err
+	}
+	if edited.LinkChanged {
+		if err := q.DeleteLinkPreviewJob(ctx, edited.Item.ID); err != nil {
+			return Item{}, fmt.Errorf("drop link preview: %w", err)
+		}
+		if err := enqueuePreview(ctx, q, edited.Item); err != nil {
+			return Item{}, err
+		}
+	}
+	return edited.Item, tx.Commit(ctx)
+}
+
+// FinishLinkPreview saves a fetched preview unless the job was queued again or claimed by another
+// run while the page was being fetched.
+func (s *Store) FinishLinkPreview(ctx context.Context, job LinkPreviewJob, preview ApplyLinkPreviewParams) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	q := s.WithTx(tx)
+	completed, err := q.CompleteLinkPreviewJob(ctx, CompleteLinkPreviewJobParams{ID: job.ID, LockedUntil: job.LockedUntil})
+	if err != nil || completed == 0 {
+		return err
+	}
+	if err := q.ApplyLinkPreview(ctx, preview); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+func createItemWithPreview(ctx context.Context, q *Queries, params CreateItemParams) (Item, error) {
+	item, err := q.CreateItem(ctx, params)
+	if err != nil {
+		return Item{}, err
+	}
+	return item, enqueuePreview(ctx, q, item)
+}
+
+func enqueuePreview(ctx context.Context, q *Queries, item Item) error {
+	if item.URL == nil {
+		return nil
+	}
+	if err := q.EnqueueLinkPreview(ctx, EnqueueLinkPreviewParams{ItemID: item.ID, URL: *item.URL}); err != nil {
+		return fmt.Errorf("queue link preview: %w", err)
+	}
+	return nil
 }
 
 // MergeUser moves everything one user belongs to onto another: list memberships, keeping the higher

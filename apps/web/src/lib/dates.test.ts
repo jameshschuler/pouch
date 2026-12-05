@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWhen } from "./dates";
+import { formatWhen, recency } from "./dates";
 
 const now = new Date(2026, 11, 1, 12, 0);
 
@@ -25,5 +25,22 @@ describe("formatWhen", () => {
 		["last year", new Date(2025, 11, 25, 12).toISOString(), "Dec 25, 2025"],
 	])("shows %s", (_, iso, want) => {
 		expect(formatWhen(iso, now)).toBe(want);
+	});
+});
+
+describe("recency", () => {
+	const now = new Date(2026, 11, 4, 9, 0);
+
+	it.each([
+		[new Date(2026, 11, 4, 0, 1), "Today"],
+		[new Date(2026, 11, 4, 9, 30), "Today"],
+		[new Date(2026, 11, 3, 23, 59), "Yesterday"],
+		[new Date(2026, 11, 2, 12, 0), "Previous 7 days"],
+		[new Date(2026, 10, 28, 12, 0), "Previous 7 days"],
+		[new Date(2026, 10, 27, 12, 0), "Previous 30 days"],
+		[new Date(2026, 10, 5, 12, 0), "Previous 30 days"],
+		[new Date(2026, 10, 4, 12, 0), "Older"],
+	])("puts %s under %s", (date, label) => {
+		expect(recency(date.toISOString(), now)).toBe(label);
 	});
 });

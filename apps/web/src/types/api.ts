@@ -1,6 +1,6 @@
 export type ListType = "books" | "anything";
 
-interface ListFields {
+export interface ListFields {
 	id: string;
 	title: string;
 	type: ListType;
@@ -37,6 +37,10 @@ export interface Item {
 	imageUrl: string | null;
 	url: string | null;
 	store: string | null;
+	priceCents: number | null;
+	currency: string | null;
+	previewPending: boolean;
+	pinnedAt: string | null;
 	notes: string | null;
 	boughtAt: string | null;
 	addedByYou: boolean;
@@ -57,12 +61,22 @@ export interface NewManualItem {
 	title: string;
 	url: string;
 	notes: string;
+	titleFromLink: boolean;
+	priceCents?: number;
+	currency?: string;
 }
 
 export type NewItem = NewBookItem | NewManualItem;
 
+export interface ListPreviewItem {
+	id: string;
+	title: string;
+	imageUrl: string | null;
+}
+
 export interface ListSummary extends ListFields {
 	itemCount: number;
+	preview: ListPreviewItem[];
 }
 
 export interface OpenedEditLink {

@@ -11,10 +11,11 @@ export function ListCardsSkeleton() {
 			{cards.map((card) => (
 				<div
 					key={card}
-					className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+					className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3"
 				>
-					<Skeleton className="h-4 w-40" />
-					<Skeleton className="h-3 w-16" />
+					<Skeleton className="mx-1 h-4 w-40" />
+					<Skeleton className="h-28 rounded-md" />
+					<Skeleton className="mx-1 h-3 w-32" />
 				</div>
 			))}
 		</output>

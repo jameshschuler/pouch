@@ -11,6 +11,7 @@ func TestLoad(t *testing.T) {
 	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
 	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
 	t.Setenv("ALLOWED_ORIGINS", "")
+	t.Setenv("CONTACT_EMAIL", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -21,6 +22,24 @@ func TestLoad(t *testing.T) {
 	}
 	if !slices.Equal(cfg.AllowedOrigins, []string{"http://localhost:3000"}) {
 		t.Errorf("AllowedOrigins = %v, want [http://localhost:3000]", cfg.AllowedOrigins)
+	}
+	if cfg.ContactEmail != "" {
+		t.Errorf("ContactEmail = %q, want it optional", cfg.ContactEmail)
+	}
+}
+
+func TestLoadContactEmail(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost:5432/postgres")
+	t.Setenv("SUPABASE_URL", "https://example.supabase.co")
+	t.Setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
+	t.Setenv("CONTACT_EMAIL", "hello@pouch.example")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ContactEmail != "hello@pouch.example" {
+		t.Errorf("ContactEmail = %q, want hello@pouch.example", cfg.ContactEmail)
 	}
 }
 

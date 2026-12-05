@@ -21,28 +21,32 @@ type Authenticator interface {
 type ListStore interface {
 	CreateList(ctx context.Context, arg db.CreateListParams) (db.CreateListRow, error)
 	ListListsForMember(ctx context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error)
+	ListPreviewItemsForMember(ctx context.Context, arg db.ListPreviewItemsForMemberParams) ([]db.ListPreviewItemsForMemberRow, error)
 	GetListForMember(ctx context.Context, arg db.GetListForMemberParams) (db.GetListForMemberRow, error)
 	GetSharedList(ctx context.Context, shareSlug string) (db.List, error)
 	JoinListByToken(ctx context.Context, arg db.JoinListByTokenParams) (string, error)
 	RenameListForOwner(ctx context.Context, arg db.RenameListForOwnerParams) (db.List, error)
 	DeleteListForOwner(ctx context.Context, arg db.DeleteListForOwnerParams) (uuid.UUID, error)
 	ListItemsForList(ctx context.Context, listID uuid.UUID) ([]db.Item, error)
-	CreateItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
+	AddItem(ctx context.Context, arg db.CreateItemParams) (db.Item, error)
 	DeleteItemForMember(ctx context.Context, arg db.DeleteItemForMemberParams) (uuid.UUID, error)
-	UpdateItemForMember(ctx context.Context, arg db.UpdateItemForMemberParams) (db.Item, error)
+	EditItem(ctx context.Context, arg db.UpdateItemForMemberParams) (db.Item, error)
+	SetItemPinnedForMember(ctx context.Context, arg db.SetItemPinnedForMemberParams) (db.Item, error)
 	SetItemBought(ctx context.Context, arg db.SetItemBoughtParams) (db.Item, error)
 	CopyItems(ctx context.Context, arg db.CopyItemsParams) ([]uuid.UUID, error)
+	ListPendingPreviews(ctx context.Context, listID uuid.UUID) ([]uuid.UUID, error)
 	ImportList(ctx context.Context, list db.CreateListParams, items []db.CreateItemParams) (db.CreateListRow, error)
 	MergeUser(ctx context.Context, from, to uuid.UUID) error
 }
 
 type Server struct {
-	lists ListStore
-	auth  Authenticator
+	lists        ListStore
+	auth         Authenticator
+	wakePreviews func()
 }
 
-func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []string) http.Handler {
-	s := &Server{lists: lists, auth: authenticator}
+func NewHandler(lists ListStore, authenticator Authenticator, wakePreviews func(), allowedOrigins []string) http.Handler {
+	s := &Server{lists: lists, auth: authenticator, wakePreviews: wakePreviews}
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID, middleware.Recoverer)
 	router.Use(cors.Handler(cors.Options{
@@ -72,6 +76,8 @@ func NewHandler(lists ListStore, authenticator Authenticator, allowedOrigins []s
 			r.Post("/lists/{slug}/items", handle(s.createItem))
 			r.Post("/lists/{slug}/items/copy", handle(s.copyItems))
 			r.Patch("/lists/{slug}/items/{itemID}", handle(s.updateItem))
+			r.Put("/lists/{slug}/items/{itemID}/pin", handle(s.setPinned))
+			r.Delete("/lists/{slug}/items/{itemID}/pin", handle(s.setPinned))
 			r.Delete("/lists/{slug}/items/{itemID}", handle(s.deleteItem))
 			r.Post("/edit-links/open", handle(s.openLink(db.MemberRoleOwner, "edit link not found")))
 			r.Post("/collaborator-links/open", handle(s.openLink(db.MemberRoleEditor, "collaborator link not found")))

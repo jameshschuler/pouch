@@ -6,7 +6,9 @@ import { Textarea } from "#/components/ui/textarea";
 import { useAddItem } from "#/hooks/useAddItem";
 import { useUpdateItem } from "#/hooks/useUpdateItem";
 import { isWebLink, nameFromLink, submitLabel } from "#/lib/lists";
+import { defaultCurrency, parsePrice, priceInput } from "#/lib/money";
 import type { Item } from "#/types/api";
+import { PriceField } from "./PriceField";
 
 interface ManualItemFormProps {
 	slug: string;
@@ -18,7 +20,10 @@ export function ManualItemForm({ slug, item, onDone }: ManualItemFormProps) {
 	const [title, setTitle] = useState(item?.title ?? "");
 	const [url, setUrl] = useState(item?.url ?? "");
 	const [notes, setNotes] = useState(item?.notes ?? "");
-	const nameFromLastLink = useRef("");
+	const [price, setPrice] = useState(priceInput(item?.priceCents ?? null));
+	const currency = item?.currency ?? defaultCurrency;
+	const priceCents = parsePrice(price);
+	const nameFromLastLink = useRef(item?.url ? nameFromLink(item.url) : "");
 	const addItem = useAddItem(slug);
 	const updateItem = useUpdateItem(slug);
 	const save = item ? updateItem : addItem;
@@ -36,10 +41,16 @@ export function ManualItemForm({ slug, item, onDone }: ManualItemFormProps) {
 
 	function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
 		event.preventDefault();
-		if (trimmedTitle === "" || save.isPending) {
+		if (trimmedTitle === "" || priceCents === undefined || save.isPending) {
 			return;
 		}
-		const input = { title: trimmedTitle, url: url.trim(), notes: notes.trim() };
+		const input = {
+			title: trimmedTitle,
+			url: url.trim(),
+			notes: notes.trim(),
+			titleFromLink: title === nameFromLastLink.current,
+			...(priceCents !== null && { priceCents, currency }),
+		};
 		if (item) {
 			updateItem.mutate(
 				{ itemId: item.id, item: input },
@@ -77,6 +88,12 @@ export function ManualItemForm({ slug, item, onDone }: ManualItemFormProps) {
 					required
 				/>
 			</div>
+			<PriceField
+				value={price}
+				currency={currency}
+				invalid={priceCents === undefined}
+				onChange={setPrice}
+			/>
 			<div className="flex flex-col gap-2">
 				<Label htmlFor="item-notes">Note (optional)</Label>
 				<Textarea
@@ -95,7 +112,9 @@ export function ManualItemForm({ slug, item, onDone }: ManualItemFormProps) {
 			<Button
 				type="submit"
 				size="lg"
-				disabled={trimmedTitle === "" || save.isPending}
+				disabled={
+					trimmedTitle === "" || priceCents === undefined || save.isPending
+				}
 				className="mt-auto sm:mt-0 sm:self-end"
 			>
 				{submitLabel(Boolean(item), save.isPending, "Add item")}

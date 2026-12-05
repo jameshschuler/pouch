@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -29,9 +30,18 @@ type listResponse struct {
 	UpdatedAt time.Time   `json:"updatedAt"`
 }
 
+const previewItemsPerList = 4
+
 type listSummaryResponse struct {
 	listResponse
-	ItemCount int64 `json:"itemCount"`
+	ItemCount int64             `json:"itemCount"`
+	Preview   []previewResponse `json:"preview"`
+}
+
+type previewResponse struct {
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	ImageURL *string   `json:"imageUrl"`
 }
 
 type listDetailResponse struct {
@@ -46,26 +56,41 @@ func newListResponse(list db.List) listResponse {
 	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt, UpdatedAt: list.UpdatedAt}
 }
 
-func newListDetailResponse(member db.GetListForMemberRow, items []db.Item, viewer uuid.UUID) listDetailResponse {
+func newListDetailResponse(member db.GetListForMemberRow, items []db.Item, pending []uuid.UUID, viewer uuid.UUID) listDetailResponse {
 	res := listDetailResponse{listResponse: newListResponse(member.List), Role: member.Role, Items: make([]itemResponse, 0, len(items))}
 	if member.Role == db.MemberRoleOwner {
 		res.EditToken = &member.List.EditToken
 		res.CollaboratorToken = &member.List.CollaboratorToken
 	}
 	for _, item := range items {
-		res.Items = append(res.Items, newItemResponse(item, viewer))
+		itemRes := newItemResponse(item, viewer)
+		itemRes.PreviewPending = slices.Contains(pending, item.ID)
+		res.Items = append(res.Items, itemRes)
 	}
 	return res
 }
 
 func (s *Server) listLists(w http.ResponseWriter, r *http.Request) error {
-	rows, err := s.lists.ListListsForMember(r.Context(), auth.FromContext(r.Context()).ID)
+	userID := auth.FromContext(r.Context()).ID
+	rows, err := s.lists.ListListsForMember(r.Context(), userID)
 	if err != nil {
 		return fmt.Errorf("list lists: %w", err)
 	}
+	previewRows, err := s.lists.ListPreviewItemsForMember(r.Context(), db.ListPreviewItemsForMemberParams{UserID: userID, PerList: previewItemsPerList})
+	if err != nil {
+		return fmt.Errorf("list preview items: %w", err)
+	}
+	previews := map[uuid.UUID][]previewResponse{}
+	for _, row := range previewRows {
+		previews[row.ListID] = append(previews[row.ListID], previewResponse{ID: row.ID, Title: row.Title, ImageURL: row.ImageURL})
+	}
 	lists := make([]listSummaryResponse, 0, len(rows))
 	for _, row := range rows {
-		lists = append(lists, listSummaryResponse{listResponse: newListResponse(row.List), ItemCount: row.ItemCount})
+		preview := previews[row.List.ID]
+		if preview == nil {
+			preview = []previewResponse{}
+		}
+		lists = append(lists, listSummaryResponse{listResponse: newListResponse(row.List), ItemCount: row.ItemCount, Preview: preview})
 	}
 	httpjson.Write(w, http.StatusOK, lists)
 	return nil
@@ -91,7 +116,7 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("create list: %w", err)
 	}
 	owner := db.GetListForMemberRow{List: list, Role: db.MemberRoleOwner}
-	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, nil, userID))
+	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, nil, nil, userID))
 	return nil
 }
 
@@ -143,7 +168,11 @@ func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("list items: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newListDetailResponse(member, items, auth.FromContext(r.Context()).ID))
+	pending, err := s.lists.ListPendingPreviews(r.Context(), member.List.ID)
+	if err != nil {
+		return fmt.Errorf("list pending previews: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newListDetailResponse(member, items, pending, auth.FromContext(r.Context()).ID))
 	return nil
 }
 
