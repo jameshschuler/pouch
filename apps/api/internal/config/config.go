@@ -11,6 +11,7 @@ type Config struct {
 	DatabaseURL            string
 	SupabaseURL            string
 	SupabasePublishableKey string
+	SupabaseSecretKey      string
 	AllowedOrigins         []string
 	ContactEmail           string
 }
@@ -21,6 +22,7 @@ func Load() (Config, error) {
 		DatabaseURL:            os.Getenv("DATABASE_URL"),
 		SupabaseURL:            os.Getenv("SUPABASE_URL"),
 		SupabasePublishableKey: os.Getenv("SUPABASE_PUBLISHABLE_KEY"),
+		SupabaseSecretKey:      os.Getenv("SUPABASE_SECRET_KEY"),
 		AllowedOrigins:         splitList(getenv("ALLOWED_ORIGINS", "http://localhost:3000")),
 		ContactEmail:           os.Getenv("CONTACT_EMAIL"),
 	}
@@ -34,6 +36,9 @@ func Load() (Config, error) {
 	}
 	if cfg.SupabasePublishableKey == "" {
 		missing = append(missing, "SUPABASE_PUBLISHABLE_KEY")
+	}
+	if cfg.SupabaseSecretKey == "" {
+		missing = append(missing, "SUPABASE_SECRET_KEY")
 	}
 	if len(missing) > 0 {
 		return Config{}, errors.New("missing required env: " + strings.Join(missing, ", "))

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { CircleUserIcon } from "lucide-react";
+import { CircleUserIcon, LogOutIcon, UserIcon } from "lucide-react";
 import { Button, buttonVariants } from "#/components/ui/button";
 import {
 	DropdownMenu,
@@ -7,6 +7,7 @@ import {
 	DropdownMenuGroup,
 	DropdownMenuItem,
 	DropdownMenuLabel,
+	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
 import { useAuthUser } from "#/hooks/useAuthUser";
@@ -42,13 +43,19 @@ export function AccountMenu() {
 					<DropdownMenuLabel className="truncate">
 						{user.email}
 					</DropdownMenuLabel>
-					<DropdownMenuItem
-						disabled={logOut.isPending}
-						onClick={() => logOut.mutate()}
-					>
-						Log out
+					<DropdownMenuItem render={<Link to="/account" />}>
+						<UserIcon className="text-muted-foreground" />
+						Account
 					</DropdownMenuItem>
 				</DropdownMenuGroup>
+				<DropdownMenuSeparator />
+				<DropdownMenuItem
+					disabled={logOut.isPending}
+					onClick={() => logOut.mutate()}
+				>
+					<LogOutIcon className="text-muted-foreground" />
+					Log out
+				</DropdownMenuItem>
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

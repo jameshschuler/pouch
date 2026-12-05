@@ -13,10 +13,33 @@ export interface List extends ListFields {
 	role: MemberRole;
 	editToken: string | null;
 	collaboratorToken: string | null;
+	members: Member[];
+	names: Record<string, string>;
 	items: Item[];
 }
 
 export type MemberRole = "owner" | "editor";
+
+export interface Me {
+	id: string;
+	anonymous: boolean;
+	displayName: string | null;
+}
+
+export type ResettableLink = "share" | "collaborator" | "edit";
+
+export interface ListLinks {
+	shareSlug: string;
+	editToken: string;
+	collaboratorToken: string;
+}
+
+export interface Member {
+	userId: string;
+	name: string | null;
+	role: MemberRole;
+	you: boolean;
+}
 
 export type Viewer = MemberRole | "giver";
 
@@ -43,6 +66,7 @@ export interface Item {
 	pinnedAt: string | null;
 	notes: string | null;
 	boughtAt: string | null;
+	addedBy: string | null;
 	addedByYou: boolean;
 	createdAt: string;
 }

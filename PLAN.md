@@ -25,6 +25,8 @@ Nobody has to make an account until a feature can't work without one.
   - The edit link lives behind its own link icon, and looks different (`/edit/<8 characters>`).
 - Offer login with an emailed code at moments where it helps, never as a wall. Google can come later.
 - Signing up later keeps everything. Supabase links the anonymous user to the new account.
+- Once an anonymous user has a list, Your lists asks them to log in so they don't lose it. "Not now" hides it for 14 days in that browser.
+- Logged-in users can delete their account from the account menu. It deletes the lists only they own. Lists with another owner stay with that owner, and their items lose the "added by".
 
 Only these need an account:
 
@@ -57,6 +59,9 @@ Access comes from which link someone opens. There's no role setting on the list.
 
 - Opening a link adds the current anonymous session as a member with that role. Opening the edit link later upgrades an editor to owner, never the other way.
 - Givers never see a sign-up screen.
+- Each person can set a name, once for all their lists. A shared list asks for it until it's set. Members see who's on the list in the Share dialog, and "Added … by Sam" on items. Givers never see names.
+- Owners can remove collaborators, not other owners. Items they added stay, still marked with their name. A removed collaborator can rejoin with the collaborator link until the owner resets it.
+- Owners can reset the share, collaborator or edit link. The old link stops working, and members stay. Resetting the share link also changes the list's address.
 
 Each list has its own share link. It uses a random slug (for example `pouch.app/l/k3x9Qa`), never the database ID. The slug is already short, so there's no need for a URL shortener.
 
@@ -235,7 +240,13 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 - **Collections.** Lists that aren't for gifts, like favorite recipes or albums to listen to. They'd need a list purpose (wishlist or collection) that hides buying: no "Mark as bought", givers or prices. Later, once wishlists are solid.
 
-- **Manage links.** A screen where owners see their invite and edit links and replace a leaked one with a new one. Low priority, since sharing the wrong link is low risk for now.
+- **Privacy, terms and contact.** A short privacy page and terms, and a footer with a contact link. People expect these before they share family lists.
+
+- **Undo instead of confirm.** Removing an item or unmarking it as bought shows a short "Undo" message instead of a confirm dialog. It's faster, and mistakes are easy to take back.
+
+- **Error tracking and uptime alerts.** Sentry (or similar) on the web app and the API, plus an alert when `/health` stops answering. We hear about problems before users do.
+
+- **A better share page for givers.** Show who the list is for and an optional note from the owner. Let givers add their name when they mark something bought, so the family knows who's getting what.
 
 ## Decided
 

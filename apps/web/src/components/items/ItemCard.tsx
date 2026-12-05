@@ -1,8 +1,10 @@
 import { cn } from "cn";
 import { BookCover } from "#/components/books/BookCover";
 import { BookDetails } from "#/components/books/BookDetails";
+import { useNamesContext } from "#/contexts/names-context";
 import { formatWhen } from "#/lib/dates";
 import { canChangeItem } from "#/lib/lists";
+import { addedByName } from "#/lib/members";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
 import { ItemActionsMenu } from "./ItemActionsMenu";
@@ -18,6 +20,7 @@ interface ItemCardProps {
 
 export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 	const bought = item.boughtAt !== null;
+	const addedBy = addedByName(item, useNamesContext());
 
 	return (
 		<li
@@ -52,8 +55,9 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 					</p>
 				)}
 				{viewer !== "giver" && (
-					<p className="text-xs text-muted-foreground">
+					<p className="text-xs break-words text-muted-foreground">
 						Added {formatWhen(item.createdAt, new Date())}
+						{addedBy && ` by ${addedBy}`}
 					</p>
 				)}
 			</div>

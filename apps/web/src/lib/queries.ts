@@ -1,9 +1,14 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import type { List, ListSummary, SharedList } from "#/types/api";
+import type { List, ListSummary, Me, SharedList } from "#/types/api";
 import { api } from "./api";
 import { shouldRetry } from "./http-errors";
 import { SearchTimeoutError, searchBooks, searchStaleMs } from "./openlibrary";
 import { publicApi } from "./public-api";
+
+export const meQuery = queryOptions({
+	queryKey: ["me"],
+	queryFn: () => api<Me>("/me"),
+});
 
 export const listsQuery = queryOptions({
 	queryKey: ["lists"],

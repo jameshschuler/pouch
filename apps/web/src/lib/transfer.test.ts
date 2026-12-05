@@ -25,6 +25,7 @@ const book: Item = {
 	pinnedAt: null,
 	notes: "Board book, please",
 	boughtAt: "2026-11-29T10:00:00Z",
+	addedBy: null,
 	addedByYou: true,
 	createdAt: "2026-11-28T09:30:00Z",
 };

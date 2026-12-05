@@ -15,9 +15,18 @@ import (
 const allowedOrigin = "http://localhost:3000"
 
 type fakeAuthenticator struct {
-	user   auth.User
-	tokens map[string]auth.User
-	err    error
+	user      auth.User
+	tokens    map[string]auth.User
+	err       error
+	deleted   *uuid.UUID
+	deleteErr error
+}
+
+func (f fakeAuthenticator) DeleteUser(_ context.Context, id uuid.UUID) error {
+	if f.deleted != nil {
+		*f.deleted = id
+	}
+	return f.deleteErr
 }
 
 func (f fakeAuthenticator) Verify(_ context.Context, token string) (auth.User, error) {
@@ -62,7 +71,7 @@ func TestRoutes(t *testing.T) {
 		{"health", http.MethodGet, "/health", http.StatusOK, `{"status":"ok"}`},
 		{"health wrong method", http.MethodPost, "/health", http.StatusMethodNotAllowed, ""},
 		{"unknown path", http.MethodGet, "/nope", http.StatusNotFound, ""},
-		{"me", http.MethodGet, "/api/v1/me", http.StatusOK, `{"id":"6f1c2a4e-8d3b-4c5a-9e7f-1a2b3c4d5e6f","anonymous":true}`},
+		{"me", http.MethodGet, "/api/v1/me", http.StatusOK, `{"id":"6f1c2a4e-8d3b-4c5a-9e7f-1a2b3c4d5e6f","anonymous":true,"displayName":null}`},
 	}
 
 	srv := newTestServer(t)

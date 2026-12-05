@@ -46,25 +46,57 @@ type previewResponse struct {
 
 type listDetailResponse struct {
 	listResponse
-	Role              db.MemberRole  `json:"role"`
-	EditToken         *string        `json:"editToken"`
-	CollaboratorToken *string        `json:"collaboratorToken"`
-	Items             []itemResponse `json:"items"`
+	Role              db.MemberRole        `json:"role"`
+	EditToken         *string              `json:"editToken"`
+	CollaboratorToken *string              `json:"collaboratorToken"`
+	Members           []memberResponse     `json:"members"`
+	Names             map[uuid.UUID]string `json:"names"`
+	Items             []itemResponse       `json:"items"`
+}
+
+type memberResponse struct {
+	UserID uuid.UUID     `json:"userId"`
+	Name   *string       `json:"name"`
+	Role   db.MemberRole `json:"role"`
+	You    bool          `json:"you"`
 }
 
 func newListResponse(list db.List) listResponse {
 	return listResponse{ID: list.ID, Title: list.Title, Type: list.Type, ShareSlug: list.ShareSlug, CreatedAt: list.CreatedAt, UpdatedAt: list.UpdatedAt}
 }
 
-func newListDetailResponse(member db.GetListForMemberRow, items []db.Item, pending []uuid.UUID, viewer uuid.UUID) listDetailResponse {
-	res := listDetailResponse{listResponse: newListResponse(member.List), Role: member.Role, Items: make([]itemResponse, 0, len(items))}
+type listContents struct {
+	members []db.ListMembersForListRow
+	names   []db.ListNamesForListRow
+	items   []db.Item
+	pending []uuid.UUID
+}
+
+func newListDetailResponse(member db.GetListForMemberRow, contents listContents, viewer uuid.UUID) listDetailResponse {
+	res := listDetailResponse{
+		listResponse: newListResponse(member.List),
+		Role:         member.Role,
+		Members:      make([]memberResponse, 0, len(contents.members)),
+		Names:        make(map[uuid.UUID]string, len(contents.names)),
+		Items:        make([]itemResponse, 0, len(contents.items)),
+	}
 	if member.Role == db.MemberRoleOwner {
 		res.EditToken = &member.List.EditToken
 		res.CollaboratorToken = &member.List.CollaboratorToken
 	}
-	for _, item := range items {
+	for _, n := range contents.names {
+		res.Names[n.UserID] = n.DisplayName
+	}
+	for _, m := range contents.members {
+		member := memberResponse{UserID: m.UserID, Role: m.Role, You: m.UserID == viewer}
+		if name, ok := res.Names[m.UserID]; ok {
+			member.Name = &name
+		}
+		res.Members = append(res.Members, member)
+	}
+	for _, item := range contents.items {
 		itemRes := newItemResponse(item, viewer)
-		itemRes.PreviewPending = slices.Contains(pending, item.ID)
+		itemRes.PreviewPending = slices.Contains(contents.pending, item.ID)
 		res.Items = append(res.Items, itemRes)
 	}
 	return res
@@ -116,7 +148,7 @@ func (s *Server) createList(w http.ResponseWriter, r *http.Request) error {
 		return fmt.Errorf("create list: %w", err)
 	}
 	owner := db.GetListForMemberRow{List: list, Role: db.MemberRoleOwner}
-	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, nil, nil, userID))
+	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, listContents{}, userID))
 	return nil
 }
 
@@ -152,17 +184,83 @@ func createWithUniqueLinks(ctx context.Context, params db.CreateListParams, crea
 		params.CollaboratorToken = sharelink.NewToken()
 		var row db.CreateListRow
 		row, err = create(ctx, params)
-		if !isUniqueViolation(err, "lists_share_slug_key") && !isUniqueViolation(err, "lists_edit_token_key") && !isUniqueViolation(err, "lists_collaborator_token_key") {
+		if !isLinkTaken(err) {
 			return db.List(row), err
 		}
 	}
 	return db.List{}, err
 }
 
+func isLinkTaken(err error) bool {
+	return isUniqueViolation(err, "lists_share_slug_key") || isUniqueViolation(err, "lists_edit_token_key") || isUniqueViolation(err, "lists_collaborator_token_key")
+}
+
+type listLinksResponse struct {
+	ShareSlug         string `json:"shareSlug"`
+	EditToken         string `json:"editToken"`
+	CollaboratorToken string `json:"collaboratorToken"`
+}
+
+func (s *Server) resetLink(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Link string `json:"link"`
+	}
+	if err := decodeJSON(w, r, &body); err != nil {
+		return err
+	}
+	if !slices.Contains([]string{"share", "edit", "collaborator"}, body.Link) {
+		return badRequest("link must be share, edit or collaborator")
+	}
+	member, err := s.listForMember(r)
+	if err != nil {
+		return err
+	}
+	if member.Role != db.MemberRoleOwner {
+		return forbidden("only owners can reset links")
+	}
+
+	var list db.List
+	for range linkAttempts {
+		params := withNewLink(body.Link, db.ResetListLinksForOwnerParams{ShareSlug: member.List.ShareSlug, UserID: auth.FromContext(r.Context()).ID})
+		list, err = s.lists.ResetListLinksForOwner(r.Context(), params)
+		if !isLinkTaken(err) {
+			break
+		}
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound("list not found")
+	}
+	if err != nil {
+		return fmt.Errorf("reset link: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, listLinksResponse{ShareSlug: list.ShareSlug, EditToken: list.EditToken, CollaboratorToken: list.CollaboratorToken})
+	return nil
+}
+
+func withNewLink(link string, params db.ResetListLinksForOwnerParams) db.ResetListLinksForOwnerParams {
+	switch link {
+	case "share":
+		params.NewShareSlug = new(sharelink.NewSlug())
+	case "edit":
+		params.NewEditToken = new(sharelink.NewToken())
+	case "collaborator":
+		params.NewCollaboratorToken = new(sharelink.NewToken())
+	}
+	return params
+}
+
 func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 	member, err := s.listForMember(r)
 	if err != nil {
 		return err
+	}
+	members, err := s.lists.ListMembersForList(r.Context(), member.List.ID)
+	if err != nil {
+		return fmt.Errorf("list members: %w", err)
+	}
+	names, err := s.lists.ListNamesForList(r.Context(), member.List.ID)
+	if err != nil {
+		return fmt.Errorf("list names: %w", err)
 	}
 	items, err := s.lists.ListItemsForList(r.Context(), member.List.ID)
 	if err != nil {
@@ -172,7 +270,8 @@ func (s *Server) getList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("list pending previews: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newListDetailResponse(member, items, pending, auth.FromContext(r.Context()).ID))
+	contents := listContents{members: members, names: names, items: items, pending: pending}
+	httpjson.Write(w, http.StatusOK, newListDetailResponse(member, contents, auth.FromContext(r.Context()).ID))
 	return nil
 }
 
@@ -221,6 +320,34 @@ func (s *Server) deleteList(w http.ResponseWriter, r *http.Request) error {
 	}
 	if err != nil {
 		return fmt.Errorf("delete list: %w", err)
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (s *Server) removeMember(w http.ResponseWriter, r *http.Request) error {
+	memberID, err := uuid.Parse(chi.URLParam(r, "userID"))
+	if err != nil {
+		return notFound("member not found")
+	}
+	userID := auth.FromContext(r.Context()).ID
+	if memberID == userID {
+		return badRequest("you can't remove yourself")
+	}
+	member, err := s.listForMember(r)
+	if err != nil {
+		return err
+	}
+	if member.Role != db.MemberRoleOwner {
+		return forbidden("only owners can remove members")
+	}
+	params := db.RemoveMemberForOwnerParams{MemberID: memberID, UserID: userID, ShareSlug: member.List.ShareSlug}
+	_, err = s.lists.RemoveMemberForOwner(r.Context(), params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound("member not found")
+	}
+	if err != nil {
+		return fmt.Errorf("remove member: %w", err)
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil

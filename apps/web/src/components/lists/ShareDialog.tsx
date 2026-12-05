@@ -1,5 +1,6 @@
 import { Share2Icon } from "lucide-react";
 import { useState } from "react";
+import { MemberList } from "#/components/members/MemberList";
 import { LinkField } from "#/components/shared/LinkField";
 import { Button } from "#/components/ui/button";
 import {
@@ -20,6 +21,7 @@ import {
 import { listLinkUrl } from "#/lib/edit-links";
 import { shareLinkUrl } from "#/lib/share";
 import type { List } from "#/types/api";
+import { ResetLinkButton } from "./ResetLinkButton";
 
 type Access = "view" | "collaborate";
 
@@ -67,7 +69,16 @@ export function ShareDialog({ list }: { list: List }) {
 						</Select>
 					</div>
 				)}
-				<LinkField label="Share link" url={url} />
+				<div className="flex flex-col gap-1">
+					<LinkField label="Share link" url={url} />
+					{list.role === "owner" && (
+						<ResetLinkButton
+							slug={list.shareSlug}
+							link={access === "collaborate" ? "collaborator" : "share"}
+						/>
+					)}
+				</div>
+				{list.members.length > 1 && <MemberList list={list} />}
 			</DialogContent>
 		</Dialog>
 	);

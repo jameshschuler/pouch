@@ -51,7 +51,7 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewHandler(store, auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), previews.Wake, cfg.AllowedOrigins),
+		Handler:           httpapi.NewHandler(store, auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey, cfg.SupabaseSecretKey), previews.Wake, cfg.AllowedOrigins),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

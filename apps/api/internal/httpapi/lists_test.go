@@ -61,6 +61,19 @@ type fakeQueries struct {
 	copyArgs   *db.CopyItemsParams
 	imported   []db.CreateItemParams
 	importList db.CreateListParams
+	name       string
+	savedName  *db.SetDisplayNameParams
+	members    []db.ListMembersForListRow
+	removed    *db.RemoveMemberForOwnerParams
+	removeErr  error
+	resetArgs  []db.ResetListLinksForOwnerParams
+	resetErrs  []error
+	ownedBy    uuid.UUID
+	owned      []uuid.UUID
+	ownedErr   error
+	unowned    []uuid.UUID
+	unownedErr error
+	names      []db.ListNamesForListRow
 	err        error
 }
 
@@ -205,6 +218,63 @@ func (f *fakeQueries) SetItemPinnedForMember(_ context.Context, arg db.SetItemPi
 
 func (f *fakeQueries) ListPendingPreviews(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
 	return f.pending, nil
+}
+
+func (f *fakeQueries) GetDisplayName(context.Context, uuid.UUID) (string, error) {
+	if f.name == "" {
+		return "", pgx.ErrNoRows
+	}
+	return f.name, f.err
+}
+
+func (f *fakeQueries) SetDisplayName(_ context.Context, arg db.SetDisplayNameParams) (string, error) {
+	f.savedName = &arg
+	return arg.DisplayName, f.err
+}
+
+func (f *fakeQueries) ListMembersForList(context.Context, uuid.UUID) ([]db.ListMembersForListRow, error) {
+	return f.members, nil
+}
+
+func (f *fakeQueries) RemoveMemberForOwner(_ context.Context, arg db.RemoveMemberForOwnerParams) (uuid.UUID, error) {
+	f.removed = &arg
+	return arg.MemberID, f.removeErr
+}
+
+func (f *fakeQueries) ResetListLinksForOwner(_ context.Context, arg db.ResetListLinksForOwnerParams) (db.List, error) {
+	f.resetArgs = append(f.resetArgs, arg)
+	if len(f.resetErrs) > 0 {
+		err := f.resetErrs[0]
+		f.resetErrs = f.resetErrs[1:]
+		if err != nil {
+			return db.List{}, err
+		}
+	}
+	list := db.List{ShareSlug: arg.ShareSlug, EditToken: editToken, CollaboratorToken: collabTok}
+	if arg.NewShareSlug != nil {
+		list.ShareSlug = *arg.NewShareSlug
+	}
+	if arg.NewEditToken != nil {
+		list.EditToken = *arg.NewEditToken
+	}
+	if arg.NewCollaboratorToken != nil {
+		list.CollaboratorToken = *arg.NewCollaboratorToken
+	}
+	return list, nil
+}
+
+func (f *fakeQueries) ListListsOwnedOnlyBy(_ context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	f.ownedBy = userID
+	return f.owned, f.ownedErr
+}
+
+func (f *fakeQueries) DeleteListsWithoutOwner(_ context.Context, listIDs []uuid.UUID) error {
+	f.unowned = listIDs
+	return f.unownedErr
+}
+
+func (f *fakeQueries) ListNamesForList(context.Context, uuid.UUID) ([]db.ListNamesForListRow, error) {
+	return f.names, nil
 }
 
 func (f *fakeQueries) wake() {
@@ -422,7 +492,7 @@ func TestGetList(t *testing.T) {
 	if queries.getParams != (db.GetListForMemberParams{ShareSlug: shareSlug, UserID: testUser.ID}) {
 		t.Errorf("params = %+v, want the list ID and the signed-in user", queries.getParams)
 	}
-	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","role":"owner","editToken":"` + editToken + `","collaboratorToken":"` + collabTok + `","items":[]}`
+	want := `{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","role":"owner","editToken":"` + editToken + `","collaboratorToken":"` + collabTok + `","members":[],"names":{},"items":[]}`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}

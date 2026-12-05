@@ -25,15 +25,17 @@ type contextKey struct{}
 var ErrInvalidToken = errors.New("invalid token")
 
 type Supabase struct {
-	userURL        string
+	authURL        string
 	publishableKey string
+	secretKey      string
 	client         *http.Client
 }
 
-func NewSupabase(supabaseURL, publishableKey string) *Supabase {
+func NewSupabase(supabaseURL, publishableKey, secretKey string) *Supabase {
 	return &Supabase{
-		userURL:        strings.TrimRight(supabaseURL, "/") + "/auth/v1/user",
+		authURL:        strings.TrimRight(supabaseURL, "/") + "/auth/v1",
 		publishableKey: publishableKey,
+		secretKey:      secretKey,
 		client:         &http.Client{Timeout: 5 * time.Second},
 	}
 }
@@ -65,7 +67,7 @@ func (s *Supabase) Middleware(next http.Handler) http.Handler {
 }
 
 func (s *Supabase) Verify(ctx context.Context, token string) (User, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.userURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.authURL+"/user", nil)
 	if err != nil {
 		return User{}, err
 	}
@@ -97,6 +99,26 @@ func (s *Supabase) Verify(ctx context.Context, token string) (User, error) {
 		return User{}, errors.New("supabase user has no id")
 	}
 	return User{ID: body.ID, Anonymous: body.IsAnonymous}, nil
+}
+
+// DeleteUser deletes the Supabase user. A user that's already gone counts as deleted.
+func (s *Supabase) DeleteUser(ctx context.Context, id uuid.UUID) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, s.authURL+"/admin/users/"+id.String(), nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("apikey", s.secretKey)
+
+	res, err := s.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("call supabase: %w", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+
+	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusNoContent && res.StatusCode != http.StatusNotFound {
+		return fmt.Errorf("supabase returned %d", res.StatusCode)
+	}
+	return nil
 }
 
 func WithUser(ctx context.Context, user User) context.Context {

@@ -88,6 +88,17 @@ func (q *Queries) DeleteListForOwner(ctx context.Context, arg DeleteListForOwner
 	return id, err
 }
 
+const deleteListsWithoutOwner = `-- name: DeleteListsWithoutOwner :exec
+delete from pouch.lists l
+where l.id = any($1::uuid[])
+  and not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner')
+`
+
+func (q *Queries) DeleteListsWithoutOwner(ctx context.Context, listIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteListsWithoutOwner, listIds)
+	return err
+}
+
 const getListForMember = `-- name: GetListForMember :one
 select l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token, m.role from pouch.lists l
 join pouch.list_members m on m.list_id = l.id
@@ -216,6 +227,69 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 	return items, nil
 }
 
+const listListsOwnedOnlyBy = `-- name: ListListsOwnedOnlyBy :many
+select l.id from pouch.lists l
+where exists (
+    select 1 from pouch.list_members m
+    where m.list_id = l.id and m.user_id = $1 and m.role = 'owner'
+  )
+  and not exists (
+    select 1 from pouch.list_members o
+    where o.list_id = l.id and o.user_id <> $1 and o.role = 'owner'
+  )
+`
+
+func (q *Queries) ListListsOwnedOnlyBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listListsOwnedOnlyBy, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMembersForList = `-- name: ListMembersForList :many
+select m.user_id, m.role from pouch.list_members m
+where m.list_id = $1
+order by m.role, m.created_at, m.user_id
+`
+
+type ListMembersForListRow struct {
+	UserID uuid.UUID  `json:"userId"`
+	Role   MemberRole `json:"role"`
+}
+
+func (q *Queries) ListMembersForList(ctx context.Context, listID uuid.UUID) ([]ListMembersForListRow, error) {
+	rows, err := q.db.Query(ctx, listMembersForList, listID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMembersForListRow{}
+	for rows.Next() {
+		var i ListMembersForListRow
+		if err := rows.Scan(&i.UserID, &i.Role); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPreviewItemsForMember = `-- name: ListPreviewItemsForMember :many
 select ranked.list_id, ranked.id, ranked.title, ranked.image_url
 from (
@@ -288,6 +362,28 @@ func (q *Queries) MoveMemberships(ctx context.Context, arg MoveMembershipsParams
 	return err
 }
 
+const removeMemberForOwner = `-- name: RemoveMemberForOwner :one
+delete from pouch.list_members m
+using pouch.lists l, pouch.list_members owner
+where m.list_id = l.id and m.user_id = $1 and m.role = 'editor'
+  and l.share_slug = $2
+  and owner.list_id = l.id and owner.user_id = $3 and owner.role = 'owner'
+returning m.user_id
+`
+
+type RemoveMemberForOwnerParams struct {
+	MemberID  uuid.UUID `json:"memberId"`
+	ShareSlug string    `json:"shareSlug"`
+	UserID    uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) RemoveMemberForOwner(ctx context.Context, arg RemoveMemberForOwnerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, removeMemberForOwner, arg.MemberID, arg.ShareSlug, arg.UserID)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
 const renameListForOwner = `-- name: RenameListForOwner :one
 update pouch.lists l set title = $1
 from pouch.list_members m
@@ -303,6 +399,47 @@ type RenameListForOwnerParams struct {
 
 func (q *Queries) RenameListForOwner(ctx context.Context, arg RenameListForOwnerParams) (List, error) {
 	row := q.db.QueryRow(ctx, renameListForOwner, arg.Title, arg.ShareSlug, arg.UserID)
+	var i List
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Description,
+		&i.ShareSlug,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.EditToken,
+		&i.Type,
+		&i.CollaboratorToken,
+	)
+	return i, err
+}
+
+const resetListLinksForOwner = `-- name: ResetListLinksForOwner :one
+update pouch.lists l
+set share_slug = coalesce($1, l.share_slug),
+    edit_token = coalesce($2, l.edit_token),
+    collaborator_token = coalesce($3, l.collaborator_token)
+from pouch.list_members m
+where l.share_slug = $4 and m.list_id = l.id and m.user_id = $5 and m.role = 'owner'
+returning l.id, l.title, l.description, l.share_slug, l.created_at, l.updated_at, l.edit_token, l.type, l.collaborator_token
+`
+
+type ResetListLinksForOwnerParams struct {
+	NewShareSlug         *string   `json:"newShareSlug"`
+	NewEditToken         *string   `json:"newEditToken"`
+	NewCollaboratorToken *string   `json:"newCollaboratorToken"`
+	ShareSlug            string    `json:"shareSlug"`
+	UserID               uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) ResetListLinksForOwner(ctx context.Context, arg ResetListLinksForOwnerParams) (List, error) {
+	row := q.db.QueryRow(ctx, resetListLinksForOwner,
+		arg.NewShareSlug,
+		arg.NewEditToken,
+		arg.NewCollaboratorToken,
+		arg.ShareSlug,
+		arg.UserID,
+	)
 	var i List
 	err := row.Scan(
 		&i.ID,

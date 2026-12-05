@@ -73,3 +73,41 @@ with moved as (
 insert into pouch.list_members (list_id, user_id, role, created_at)
 select moved.list_id, @to_user, moved.role, moved.created_at from moved
 on conflict (list_id, user_id) do update set role = 'owner' where excluded.role = 'owner';
+
+-- name: ListMembersForList :many
+select m.user_id, m.role from pouch.list_members m
+where m.list_id = @list_id
+order by m.role, m.created_at, m.user_id;
+
+-- name: RemoveMemberForOwner :one
+delete from pouch.list_members m
+using pouch.lists l, pouch.list_members owner
+where m.list_id = l.id and m.user_id = @member_id and m.role = 'editor'
+  and l.share_slug = @share_slug
+  and owner.list_id = l.id and owner.user_id = @user_id and owner.role = 'owner'
+returning m.user_id;
+
+-- name: ResetListLinksForOwner :one
+update pouch.lists l
+set share_slug = coalesce(sqlc.narg(new_share_slug), l.share_slug),
+    edit_token = coalesce(sqlc.narg(new_edit_token), l.edit_token),
+    collaborator_token = coalesce(sqlc.narg(new_collaborator_token), l.collaborator_token)
+from pouch.list_members m
+where l.share_slug = @share_slug and m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
+returning l.*;
+
+-- name: ListListsOwnedOnlyBy :many
+select l.id from pouch.lists l
+where exists (
+    select 1 from pouch.list_members m
+    where m.list_id = l.id and m.user_id = @user_id and m.role = 'owner'
+  )
+  and not exists (
+    select 1 from pouch.list_members o
+    where o.list_id = l.id and o.user_id <> @user_id and o.role = 'owner'
+  );
+
+-- name: DeleteListsWithoutOwner :exec
+delete from pouch.lists l
+where l.id = any(@list_ids::uuid[])
+  and not exists (select 1 from pouch.list_members m where m.list_id = l.id and m.role = 'owner');

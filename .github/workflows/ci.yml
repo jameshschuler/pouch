@@ -78,7 +78,7 @@ jobs:
           alter table auth.users owner to supabase_auth_admin;
           SQL
       - name: Set up the API's login like on Supabase
-        # Migrations up to 00007 add foreign keys to auth.users, so the admin runs them. Raise the number
+        # Migrations up to 00013 add foreign keys to auth.users, so the admin runs them. Raise the number
         # when a later migration adds one.
         run: |
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
@@ -88,7 +88,7 @@ jobs:
           alter default privileges in schema pouch grant all on tables to anon, authenticated;
           alter default privileges for role pouch_api in schema pouch grant all on tables to anon, authenticated;
           SQL
-          go run ./cmd/migrate up-to 7
+          go run ./cmd/migrate up-to 13
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/api-role.sql
       - name: Later migrations up as pouch_api
         run: go run ./cmd/migrate up
@@ -109,9 +109,11 @@ jobs:
             exit 1
           fi
           psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.items (list_id, added_by, source, title) values ('$list', '$user', 'manual', 'Lamp')"
+          psql "$API_DATABASE_URL" -v ON_ERROR_STOP=1 -c "insert into pouch.profiles (user_id, display_name) values ('$user', 'Sam')"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "set role supabase_auth_admin; delete from auth.users where id = '$user'"
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.list_members where user_id = '$user'" | grep -qx 0
           psql "$DATABASE_URL" -tA -c "select count(*) from pouch.items where list_id = '$list' and added_by is null" | grep -qx 1
+          psql "$DATABASE_URL" -tA -c "select count(*) from pouch.profiles where user_id = '$user'" | grep -qx 0
       - name: Down to zero and back up as the admin, then hand over again
         run: |
           go run ./cmd/migrate reset

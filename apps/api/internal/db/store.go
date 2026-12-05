@@ -114,7 +114,7 @@ func enqueuePreview(ctx context.Context, q *Queries, item Item) error {
 }
 
 // MergeUser moves everything one user belongs to onto another: list memberships, keeping the higher
-// role where both are members, and the items they added.
+// role where both are members, the items they added, and their name unless the other user has one.
 func (s *Store) MergeUser(ctx context.Context, from, to uuid.UUID) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -128,6 +128,9 @@ func (s *Store) MergeUser(ctx context.Context, from, to uuid.UUID) error {
 	}
 	if err := q.ReassignAddedBy(ctx, ReassignAddedByParams{ToUser: &to, FromUser: &from}); err != nil {
 		return fmt.Errorf("reassign items: %w", err)
+	}
+	if err := q.MoveProfile(ctx, MoveProfileParams{FromUser: from, ToUser: to}); err != nil {
+		return fmt.Errorf("move profile: %w", err)
 	}
 	return tx.Commit(ctx)
 }
