@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -165,7 +166,7 @@ func TestUpdateItemForMember(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			item := d.addItem(t, list.ID, tt.addedBy, "Wooden stacking rings", tt.workID)
 
-			updated, err := d.store.UpdateItemForMember(context.Background(), db.UpdateItemForMemberParams{
+			updated, err := d.store.EditItem(context.Background(), db.UpdateItemForMemberParams{
 				Title: "Rainbow stacking rings", Authors: []string{}, URL: ptr("https://example.com/rings"), Notes: ptr("Any color"),
 				ID: item.ID, ShareSlug: tt.slug, UserID: tt.editor,
 			})
@@ -177,6 +178,106 @@ func TestUpdateItemForMember(t *testing.T) {
 				t.Errorf("err = %v, want no rows", err)
 			}
 		})
+	}
+}
+
+func TestSetItemPinnedForMember(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	owner := d.newUser(t)
+	list := d.newList(t, owner, db.ListTypeAnything)
+	collaborator := d.newCollaborator(t, list)
+	stranger := d.newUser(t)
+
+	tests := []struct {
+		name    string
+		addedBy uuid.UUID
+		pinner  uuid.UUID
+		slug    string
+		allowed bool
+	}{
+		{"owner pins a collaborator's item", collaborator, owner, list.ShareSlug, true},
+		{"collaborator pins their own item", collaborator, collaborator, list.ShareSlug, true},
+		{"collaborator can't pin the owner's item", owner, collaborator, list.ShareSlug, false},
+		{"stranger can't pin an item", owner, stranger, list.ShareSlug, false},
+		{"owner can't pin through another list's slug", owner, owner, sharelink.NewSlug(), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			item := d.addItem(t, list.ID, tt.addedBy, "Wooden stacking rings", nil)
+
+			pinned, err := d.store.SetItemPinnedForMember(ctx, db.SetItemPinnedForMemberParams{Pinned: true, ID: item.ID, ShareSlug: tt.slug, UserID: tt.pinner})
+
+			if tt.allowed && (err != nil || pinned.PinnedAt == nil) {
+				t.Errorf("got %+v, %v, want it pinned", pinned.PinnedAt, err)
+			}
+			if !tt.allowed && !errors.Is(err, pgx.ErrNoRows) {
+				t.Errorf("err = %v, want no rows", err)
+			}
+		})
+	}
+}
+
+func TestPinningKeepsTheFirstPinTime(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	owner := d.newUser(t)
+	list := d.newList(t, owner, db.ListTypeAnything)
+	item := d.addItem(t, list.ID, owner, "Wooden stacking rings", nil)
+	pin := func(pinned bool) *time.Time {
+		t.Helper()
+		got, err := d.store.SetItemPinnedForMember(ctx, db.SetItemPinnedForMemberParams{Pinned: pinned, ID: item.ID, ShareSlug: list.ShareSlug, UserID: owner})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.PinnedAt
+	}
+
+	first := pin(true)
+	if again := pin(true); again == nil || !again.Equal(*first) {
+		t.Errorf("pinning again moved the pin from %v to %v", first, again)
+	}
+	if unpinned := pin(false); unpinned != nil {
+		t.Errorf("unpinned = %v, want nil", unpinned)
+	}
+}
+
+func TestListPreviewItemsForMember(t *testing.T) {
+	d := newTestDB(t)
+	ctx := context.Background()
+	owner := d.newUser(t)
+	list := d.newList(t, owner, db.ListTypeAnything)
+	stranger := d.newUser(t)
+	theirs := d.newList(t, stranger, db.ListTypeAnything)
+	d.addItem(t, theirs.ID, stranger, "Not mine", nil)
+
+	bought := d.addItem(t, list.ID, owner, "Bought blanket", nil)
+	for _, title := range []string{"Oldest", "Second", "Third", "Newest"} {
+		d.addItem(t, list.ID, owner, title, nil)
+	}
+	pinned := d.addItem(t, list.ID, owner, "Pinned rings", nil)
+	if _, err := d.store.SetItemPinnedForMember(ctx, db.SetItemPinnedForMemberParams{Pinned: true, ID: pinned.ID, ShareSlug: list.ShareSlug, UserID: owner}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.store.SetItemBought(ctx, db.SetItemBoughtParams{Bought: true, ID: bought.ID, ShareSlug: list.ShareSlug}); err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := d.store.ListPreviewItemsForMember(ctx, db.ListPreviewItemsForMemberParams{UserID: owner, PerList: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var titles []string
+	for _, row := range rows {
+		if row.ListID != list.ID {
+			t.Errorf("got an item from list %s", row.ListID)
+		}
+		titles = append(titles, row.Title)
+	}
+	want := []string{"Pinned rings", "Newest", "Third", "Second"}
+	if !slices.Equal(titles, want) {
+		t.Errorf("preview = %v, want %v", titles, want)
 	}
 }
 

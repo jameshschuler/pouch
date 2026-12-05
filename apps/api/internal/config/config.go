@@ -12,6 +12,7 @@ type Config struct {
 	SupabaseURL            string
 	SupabasePublishableKey string
 	AllowedOrigins         []string
+	ContactEmail           string
 }
 
 func Load() (Config, error) {
@@ -21,6 +22,7 @@ func Load() (Config, error) {
 		SupabaseURL:            os.Getenv("SUPABASE_URL"),
 		SupabasePublishableKey: os.Getenv("SUPABASE_PUBLISHABLE_KEY"),
 		AllowedOrigins:         splitList(getenv("ALLOWED_ORIGINS", "http://localhost:3000")),
+		ContactEmail:           os.Getenv("CONTACT_EMAIL"),
 	}
 
 	var missing []string

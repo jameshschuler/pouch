@@ -45,8 +45,9 @@ func (s *Server) importList(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("import list: %w", err)
 	}
+	s.wakePreviews()
 	owner := db.GetListForMemberRow{List: list, Role: db.MemberRoleOwner}
-	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, nil, userID))
+	httpjson.Write(w, http.StatusCreated, newListDetailResponse(owner, nil, nil, userID))
 	return nil
 }
 

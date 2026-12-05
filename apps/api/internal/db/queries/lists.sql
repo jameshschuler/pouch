@@ -17,7 +17,22 @@ join pouch.list_members m on m.list_id = l.id
 left join pouch.items i on i.list_id = l.id
 where m.user_id = $1
 group by l.id
-order by l.created_at desc, l.id desc;
+order by l.updated_at desc, l.id desc;
+
+-- name: ListPreviewItemsForMember :many
+select ranked.list_id, ranked.id, ranked.title, ranked.image_url
+from (
+  select i.list_id, i.id, i.title, i.image_url,
+    row_number() over (
+      partition by i.list_id
+      order by i.bought_at is not null, i.pinned_at nulls last, i.created_at desc, i.id desc
+    ) as rank
+  from pouch.items i
+  join pouch.list_members m on m.list_id = i.list_id
+  where m.user_id = @user_id and i.hidden_at is null
+) ranked
+where ranked.rank <= @per_list::bigint
+order by ranked.list_id, ranked.rank;
 
 -- name: GetListForMember :one
 select sqlc.embed(l), m.role from pouch.lists l

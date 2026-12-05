@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Item } from "#/types/api";
+import type { Item, ListSummary } from "#/types/api";
 import {
 	canChangeItem,
 	formatItemCount,
-	formatListTimes,
+	groupByRecency,
 	groupByStore,
 	isListType,
 	isWebLink,
@@ -11,6 +11,7 @@ import {
 	parseAuthors,
 	replaceItem,
 	splitBought,
+	splitPinned,
 	submitLabel,
 } from "./lists";
 
@@ -22,22 +23,6 @@ describe("formatItemCount", () => {
 		[120, "120 items"],
 	])("formats %i as %s", (count, text) => {
 		expect(formatItemCount(count)).toBe(text);
-	});
-});
-
-describe("formatListTimes", () => {
-	const now = new Date("2026-12-01T12:00:00Z");
-
-	it("shows both times when the list changed later", () => {
-		expect(
-			formatListTimes("2026-11-30T09:00:00Z", "2026-12-01T10:00:00Z", now),
-		).toBe("Created yesterday · Updated 2 hours ago");
-	});
-
-	it("shows only the created time when both read the same", () => {
-		expect(
-			formatListTimes("2026-12-01T11:58:30Z", "2026-12-01T11:58:50Z", now),
-		).toBe("Created 1 minute ago");
 	});
 });
 
@@ -114,6 +99,10 @@ describe("splitBought", () => {
 		imageUrl: null,
 		url: null,
 		store: null,
+		priceCents: null,
+		currency: null,
+		previewPending: false,
+		pinnedAt: null,
 		notes: null,
 		boughtAt,
 		addedByYou: false,
@@ -137,6 +126,81 @@ describe("splitBought", () => {
 	});
 });
 
+describe("groupByRecency", () => {
+	const now = new Date(2026, 11, 4, 9, 0);
+	const list = (title: string, updatedAt: Date): ListSummary => ({
+		id: title,
+		title,
+		type: "anything",
+		shareSlug: title,
+		createdAt: "2026-11-01T09:00:00Z",
+		updatedAt: updatedAt.toISOString(),
+		itemCount: 0,
+		preview: [],
+	});
+
+	it("groups lists in order under recency headings, skipping empty ones", () => {
+		const groups = groupByRecency(
+			[
+				list("Theo's birthday", new Date(2026, 11, 4, 8, 0)),
+				list("Bedtime books", new Date(2026, 11, 4, 0, 5)),
+				list("Christmas", new Date(2026, 11, 3, 23, 30)),
+				list("Baby shower", new Date(2026, 10, 1)),
+			],
+			now,
+		);
+
+		expect(groups.map((g) => [g.label, g.lists.map((l) => l.title)])).toEqual([
+			["Today", ["Theo's birthday", "Bedtime books"]],
+			["Yesterday", ["Christmas"]],
+			["Older", ["Baby shower"]],
+		]);
+	});
+
+	it("handles no lists", () => {
+		expect(groupByRecency([], now)).toEqual([]);
+	});
+});
+
+describe("splitPinned", () => {
+	const item = (id: string, pinnedAt: string | null): Item => ({
+		id,
+		source: "manual",
+		workId: null,
+		title: id,
+		authors: [],
+		publishedYear: null,
+		isbn: null,
+		imageUrl: null,
+		url: null,
+		store: null,
+		priceCents: null,
+		currency: null,
+		previewPending: false,
+		pinnedAt,
+		notes: null,
+		boughtAt: null,
+		addedByYou: false,
+		createdAt: "2026-11-28T09:30:00Z",
+	});
+
+	it("puts pinned items in the order they were pinned and keeps the rest in place", () => {
+		const { pinned, rest } = splitPinned([
+			item("socks", null),
+			item("bib", "2026-12-02T10:00:00Z"),
+			item("rings", null),
+			item("blanket", "2026-12-01T09:00:00Z"),
+		]);
+
+		expect(pinned.map((i) => i.id)).toEqual(["blanket", "bib"]);
+		expect(rest.map((i) => i.id)).toEqual(["socks", "rings"]);
+	});
+
+	it("handles a list with nothing pinned", () => {
+		expect(splitPinned([item("socks", null)]).pinned).toEqual([]);
+	});
+});
+
 describe("groupByStore", () => {
 	const item = (id: string, store: string | null): Item => ({
 		id,
@@ -149,6 +213,10 @@ describe("groupByStore", () => {
 		imageUrl: null,
 		url: store && "https://example.com",
 		store,
+		priceCents: null,
+		currency: null,
+		previewPending: false,
+		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
 		addedByYou: false,
@@ -207,6 +275,10 @@ describe("replaceItem", () => {
 		imageUrl: null,
 		url: null,
 		store: null,
+		priceCents: null,
+		currency: null,
+		previewPending: false,
+		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
 		addedByYou: false,
@@ -249,6 +321,10 @@ describe("canChangeItem", () => {
 		imageUrl: null,
 		url: null,
 		store: null,
+		priceCents: null,
+		currency: null,
+		previewPending: false,
+		pinnedAt: null,
 		notes: null,
 		boughtAt: null,
 		addedByYou,

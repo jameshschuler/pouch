@@ -12,8 +12,8 @@ import (
 )
 
 const copyItems = `-- name: CopyItems :many
-insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
-select $1, $2, i.source, i.external_id, i.title, i.authors, i.published_year, i.isbn, i.image_url, i.url, i.notes
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes, price_cents, currency, site_name)
+select $1, $2, i.source, i.external_id, i.title, i.authors, i.published_year, i.isbn, i.image_url, i.url, i.notes, i.price_cents, i.currency, i.site_name
 from pouch.items i
 where i.list_id = $3 and i.id = any($4::uuid[]) and i.hidden_at is null
 on conflict (list_id, source, external_id) where external_id is not null do nothing
@@ -53,9 +53,9 @@ func (q *Queries) CopyItems(ctx context.Context, arg CopyItemsParams) ([]uuid.UU
 }
 
 const createItem = `-- name: CreateItem :one
-insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn
+insert into pouch.items (list_id, added_by, source, external_id, title, authors, published_year, isbn, image_url, url, notes, title_from_link, price_cents, currency)
+values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+returning id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn, price_cents, currency, site_name, title_from_link, pinned_at
 `
 
 type CreateItemParams struct {
@@ -70,6 +70,9 @@ type CreateItemParams struct {
 	ImageURL      *string    `json:"imageUrl"`
 	URL           *string    `json:"url"`
 	Notes         *string    `json:"notes"`
+	TitleFromLink bool       `json:"titleFromLink"`
+	PriceCents    *int64     `json:"priceCents"`
+	Currency      *string    `json:"currency"`
 }
 
 func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, error) {
@@ -85,6 +88,9 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		arg.ImageURL,
 		arg.URL,
 		arg.Notes,
+		arg.TitleFromLink,
+		arg.PriceCents,
+		arg.Currency,
 	)
 	var i Item
 	err := row.Scan(
@@ -104,6 +110,11 @@ func (q *Queries) CreateItem(ctx context.Context, arg CreateItemParams) (Item, e
 		&i.BoughtAt,
 		&i.AddedBy,
 		&i.ISBN,
+		&i.PriceCents,
+		&i.Currency,
+		&i.SiteName,
+		&i.TitleFromLink,
+		&i.PinnedAt,
 	)
 	return i, err
 }
@@ -131,7 +142,7 @@ func (q *Queries) DeleteItemForMember(ctx context.Context, arg DeleteItemForMemb
 }
 
 const listItemsForList = `-- name: ListItemsForList :many
-select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn from pouch.items
+select id, list_id, source, external_id, title, image_url, notes, hidden_at, created_at, updated_at, authors, published_year, url, bought_at, added_by, isbn, price_cents, currency, site_name, title_from_link, pinned_at from pouch.items
 where list_id = $1 and hidden_at is null
 order by bought_at is not null, created_at desc, id desc
 `
@@ -162,6 +173,11 @@ func (q *Queries) ListItemsForList(ctx context.Context, listID uuid.UUID) ([]Ite
 			&i.BoughtAt,
 			&i.AddedBy,
 			&i.ISBN,
+			&i.PriceCents,
+			&i.Currency,
+			&i.SiteName,
+			&i.TitleFromLink,
+			&i.PinnedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -192,7 +208,7 @@ update pouch.items i
 set bought_at = case when $1::boolean then coalesce(i.bought_at, now()) end
 from pouch.lists l
 where i.id = $2 and i.hidden_at is null and l.id = i.list_id and l.share_slug = $3
-returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn, i.price_cents, i.currency, i.site_name, i.title_from_link, i.pinned_at
 `
 
 type SetItemBoughtParams struct {
@@ -221,42 +237,36 @@ func (q *Queries) SetItemBought(ctx context.Context, arg SetItemBoughtParams) (I
 		&i.BoughtAt,
 		&i.AddedBy,
 		&i.ISBN,
+		&i.PriceCents,
+		&i.Currency,
+		&i.SiteName,
+		&i.TitleFromLink,
+		&i.PinnedAt,
 	)
 	return i, err
 }
 
-const updateItemForMember = `-- name: UpdateItemForMember :one
+const setItemPinnedForMember = `-- name: SetItemPinnedForMember :one
 update pouch.items i
-set title = $1, authors = $2, published_year = $3, isbn = $4,
-    url = $5, notes = $6
+set pinned_at = case when $1::boolean then coalesce(i.pinned_at, now()) end
 from pouch.lists l, pouch.list_members m
-where i.id = $7 and i.source = 'manual' and i.hidden_at is null
-  and l.id = i.list_id and l.share_slug = $8
-  and m.list_id = l.id and m.user_id = $9
-  and (m.role = 'owner' or i.added_by = $9)
-returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn
+where i.id = $2 and i.hidden_at is null
+  and l.id = i.list_id and l.share_slug = $3
+  and m.list_id = l.id and m.user_id = $4
+  and (m.role = 'owner' or i.added_by = $4)
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn, i.price_cents, i.currency, i.site_name, i.title_from_link, i.pinned_at
 `
 
-type UpdateItemForMemberParams struct {
-	Title         string    `json:"title"`
-	Authors       []string  `json:"authors"`
-	PublishedYear *int32    `json:"publishedYear"`
-	ISBN          *string   `json:"isbn"`
-	URL           *string   `json:"url"`
-	Notes         *string   `json:"notes"`
-	ID            uuid.UUID `json:"id"`
-	ShareSlug     string    `json:"shareSlug"`
-	UserID        uuid.UUID `json:"userId"`
+type SetItemPinnedForMemberParams struct {
+	Pinned    bool      `json:"pinned"`
+	ID        uuid.UUID `json:"id"`
+	ShareSlug string    `json:"shareSlug"`
+	UserID    uuid.UUID `json:"userId"`
 }
 
-func (q *Queries) UpdateItemForMember(ctx context.Context, arg UpdateItemForMemberParams) (Item, error) {
-	row := q.db.QueryRow(ctx, updateItemForMember,
-		arg.Title,
-		arg.Authors,
-		arg.PublishedYear,
-		arg.ISBN,
-		arg.URL,
-		arg.Notes,
+func (q *Queries) SetItemPinnedForMember(ctx context.Context, arg SetItemPinnedForMemberParams) (Item, error) {
+	row := q.db.QueryRow(ctx, setItemPinnedForMember,
+		arg.Pinned,
 		arg.ID,
 		arg.ShareSlug,
 		arg.UserID,
@@ -279,6 +289,90 @@ func (q *Queries) UpdateItemForMember(ctx context.Context, arg UpdateItemForMemb
 		&i.BoughtAt,
 		&i.AddedBy,
 		&i.ISBN,
+		&i.PriceCents,
+		&i.Currency,
+		&i.SiteName,
+		&i.TitleFromLink,
+		&i.PinnedAt,
+	)
+	return i, err
+}
+
+const updateItemForMember = `-- name: UpdateItemForMember :one
+update pouch.items i
+set title = $1, authors = $2, published_year = $3, isbn = $4,
+    url = $5, notes = $6, title_from_link = $7,
+    image_url = case when i.url is not distinct from $5 then i.image_url end,
+    price_cents = $8, currency = $9,
+    site_name = case when i.url is not distinct from $5 then i.site_name end
+from pouch.lists l, pouch.list_members m, pouch.items old
+where i.id = $10 and i.source = 'manual' and i.hidden_at is null
+  and l.id = i.list_id and l.share_slug = $11
+  and m.list_id = l.id and m.user_id = $12
+  and (m.role = 'owner' or i.added_by = $12)
+  and old.id = i.id
+returning i.id, i.list_id, i.source, i.external_id, i.title, i.image_url, i.notes, i.hidden_at, i.created_at, i.updated_at, i.authors, i.published_year, i.url, i.bought_at, i.added_by, i.isbn, i.price_cents, i.currency, i.site_name, i.title_from_link, i.pinned_at, old.url is distinct from i.url as link_changed
+`
+
+type UpdateItemForMemberParams struct {
+	Title         string    `json:"title"`
+	Authors       []string  `json:"authors"`
+	PublishedYear *int32    `json:"publishedYear"`
+	ISBN          *string   `json:"isbn"`
+	URL           *string   `json:"url"`
+	Notes         *string   `json:"notes"`
+	TitleFromLink bool      `json:"titleFromLink"`
+	PriceCents    *int64    `json:"priceCents"`
+	Currency      *string   `json:"currency"`
+	ID            uuid.UUID `json:"id"`
+	ShareSlug     string    `json:"shareSlug"`
+	UserID        uuid.UUID `json:"userId"`
+}
+
+type UpdateItemForMemberRow struct {
+	Item        Item `json:"item"`
+	LinkChanged bool `json:"linkChanged"`
+}
+
+func (q *Queries) UpdateItemForMember(ctx context.Context, arg UpdateItemForMemberParams) (UpdateItemForMemberRow, error) {
+	row := q.db.QueryRow(ctx, updateItemForMember,
+		arg.Title,
+		arg.Authors,
+		arg.PublishedYear,
+		arg.ISBN,
+		arg.URL,
+		arg.Notes,
+		arg.TitleFromLink,
+		arg.PriceCents,
+		arg.Currency,
+		arg.ID,
+		arg.ShareSlug,
+		arg.UserID,
+	)
+	var i UpdateItemForMemberRow
+	err := row.Scan(
+		&i.Item.ID,
+		&i.Item.ListID,
+		&i.Item.Source,
+		&i.Item.ExternalID,
+		&i.Item.Title,
+		&i.Item.ImageURL,
+		&i.Item.Notes,
+		&i.Item.HiddenAt,
+		&i.Item.CreatedAt,
+		&i.Item.UpdatedAt,
+		&i.Item.Authors,
+		&i.Item.PublishedYear,
+		&i.Item.URL,
+		&i.Item.BoughtAt,
+		&i.Item.AddedBy,
+		&i.Item.ISBN,
+		&i.Item.PriceCents,
+		&i.Item.Currency,
+		&i.Item.SiteName,
+		&i.Item.TitleFromLink,
+		&i.Item.PinnedAt,
+		&i.LinkChanged,
 	)
 	return i, err
 }

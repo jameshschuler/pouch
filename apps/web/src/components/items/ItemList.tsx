@@ -1,8 +1,10 @@
 import { Notice } from "#/components/shared/Notice";
-import { groupByStore, splitBought } from "#/lib/lists";
+import { useRefreshWhilePreviewing } from "#/hooks/useRefreshWhilePreviewing";
+import { groupByStore, splitBought, splitPinned } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { ItemCards } from "./ItemCards";
 import { ItemSection } from "./ItemSection";
+import { MostWantedSection } from "./MostWantedSection";
 
 interface ItemListProps {
 	items: Item[];
@@ -12,6 +14,7 @@ interface ItemListProps {
 }
 
 export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
+	useRefreshWhilePreviewing(slug, items);
 	if (items.length === 0) {
 		return (
 			<Notice
@@ -21,10 +24,19 @@ export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
 		);
 	}
 	const { toBuy, bought } = splitBought(items);
-	const groups = groupByStore(toBuy);
+	const { pinned, rest } = splitPinned(toBuy);
+	const groups = groupByStore(rest);
 	const byStore = groups.some((group) => group.store !== null);
 	return (
 		<div className="flex flex-col gap-6">
+			{pinned.length > 0 && (
+				<MostWantedSection
+					items={pinned}
+					slug={slug}
+					viewer={viewer}
+					listType={listType}
+				/>
+			)}
 			{byStore
 				? groups.map((group) => (
 						<ItemSection
@@ -36,15 +48,24 @@ export function ItemList({ items, slug, viewer, listType }: ItemListProps) {
 							listType={listType}
 						/>
 					))
-				: toBuy.length > 0 && (
-						<ItemCards
-							label="Items"
-							items={toBuy}
+				: rest.length > 0 &&
+					(pinned.length > 0 ? (
+						<ItemSection
+							title="Everything else"
+							items={rest}
 							slug={slug}
 							viewer={viewer}
 							listType={listType}
 						/>
-					)}
+					) : (
+						<ItemCards
+							label="Items"
+							items={rest}
+							slug={slug}
+							viewer={viewer}
+							listType={listType}
+						/>
+					))}
 			{bought.length > 0 && (
 				<ItemSection
 					title="Bought"

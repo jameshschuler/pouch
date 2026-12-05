@@ -1,22 +1,10 @@
-import type { Item, ListType, MemberRole } from "#/types/api";
-import { formatWhen } from "./dates";
+import type { Item, ListSummary, ListType, MemberRole } from "#/types/api";
+import { type Recency, recency } from "./dates";
 
 export const maxListTitleLength = 100;
 
 export function formatItemCount(count: number): string {
 	return count === 1 ? "1 item" : `${count} items`;
-}
-
-export function formatListTimes(
-	createdAt: string,
-	updatedAt: string,
-	now: Date,
-): string {
-	const created = formatWhen(createdAt, now);
-	const updated = formatWhen(updatedAt, now);
-	return updated === created
-		? `Created ${created}`
-		: `Created ${created} · Updated ${updated}`;
 }
 
 export const listTypeValues = [
@@ -74,6 +62,40 @@ function looksLikeName(words: string[]): boolean {
 	);
 }
 
+export interface RecencyGroup {
+	label: Recency;
+	lists: ListSummary[];
+}
+
+export function groupByRecency(
+	lists: ListSummary[],
+	now: Date,
+): RecencyGroup[] {
+	const groups: RecencyGroup[] = [];
+	for (const list of lists) {
+		const label = recency(list.updatedAt, now);
+		const group = groups.find((g) => g.label === label);
+		if (group) {
+			group.lists.push(list);
+		} else {
+			groups.push({ label, lists: [list] });
+		}
+	}
+	return groups;
+}
+
+export function splitPinned(items: Item[]): {
+	pinned: Item[];
+	rest: Item[];
+} {
+	return {
+		pinned: items
+			.filter((item) => item.pinnedAt !== null)
+			.sort((a, b) => (a.pinnedAt ?? "").localeCompare(b.pinnedAt ?? "")),
+		rest: items.filter((item) => item.pinnedAt === null),
+	};
+}
+
 export function splitBought(items: Item[]): { toBuy: Item[]; bought: Item[] } {
 	return {
 		toBuy: items.filter((item) => item.boughtAt === null),
@@ -105,6 +127,9 @@ export function groupByStore(items: Item[]): StoreGroup[] {
 			return a.store.localeCompare(b.store, undefined, { sensitivity: "base" });
 		});
 }
+
+export const previewCheckMs = 3000;
+export const previewWaitMs = 30_000;
 
 export function replaceItem<T extends { items: Item[] }>(
 	list: T,

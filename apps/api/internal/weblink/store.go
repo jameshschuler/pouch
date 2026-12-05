@@ -36,7 +36,7 @@ var storeNames = map[string]string{
 	"zara.com":            "Zara",
 }
 
-func Store(link string) string {
+func Store(link, siteName string) string {
 	u, err := url.Parse(link)
 	if err != nil {
 		return ""
@@ -54,5 +54,21 @@ func Store(link string) string {
 			return name
 		}
 	}
-	return host
+	if siteName = strings.TrimSpace(siteName); siteName != "" {
+		return siteName
+	}
+	return withoutDomainEnding(labels)
+}
+
+var secondLevelEndings = map[string]bool{"co": true, "com": true, "net": true, "org": true, "ac": true, "gov": true}
+
+func withoutDomainEnding(labels []string) string {
+	if len(labels) < 2 {
+		return strings.Join(labels, ".")
+	}
+	name := labels[:len(labels)-1]
+	if len(name) > 1 && len(labels[len(labels)-1]) == 2 && secondLevelEndings[name[len(name)-1]] {
+		name = name[:len(name)-1]
+	}
+	return strings.Join(name, ".")
 }

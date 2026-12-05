@@ -20,12 +20,14 @@ import (
 )
 
 const (
-	maxItemTitleLength = 500
+	maxItemTitleLength = db.MaxItemTitleLength
 	maxNotesLength     = 1000
 	maxAuthors         = 20
 	maxAuthorLength    = 200
 	maxYear            = 9999
 )
+
+var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 
 var workIDPattern = regexp.MustCompile(`^OL[0-9]+W$`)
 
@@ -38,29 +40,36 @@ type itemRequest struct {
 	CoverID       *int     `json:"coverId"`
 	URL           string   `json:"url"`
 	Notes         string   `json:"notes"`
+	TitleFromLink bool     `json:"titleFromLink"`
+	PriceCents    *int64   `json:"priceCents"`
+	Currency      string   `json:"currency"`
 }
 
 type itemResponse struct {
-	ID            uuid.UUID     `json:"id"`
-	Source        db.ItemSource `json:"source"`
-	WorkID        *string       `json:"workId"`
-	Title         string        `json:"title"`
-	Authors       []string      `json:"authors"`
-	PublishedYear *int32        `json:"publishedYear"`
-	ISBN          *string       `json:"isbn"`
-	ImageURL      *string       `json:"imageUrl"`
-	URL           *string       `json:"url"`
-	Store         *string       `json:"store"`
-	Notes         *string       `json:"notes"`
-	BoughtAt      *time.Time    `json:"boughtAt"`
-	AddedByYou    bool          `json:"addedByYou"`
-	CreatedAt     time.Time     `json:"createdAt"`
+	ID             uuid.UUID     `json:"id"`
+	Source         db.ItemSource `json:"source"`
+	WorkID         *string       `json:"workId"`
+	Title          string        `json:"title"`
+	Authors        []string      `json:"authors"`
+	PublishedYear  *int32        `json:"publishedYear"`
+	ISBN           *string       `json:"isbn"`
+	ImageURL       *string       `json:"imageUrl"`
+	URL            *string       `json:"url"`
+	Store          *string       `json:"store"`
+	PriceCents     *int64        `json:"priceCents"`
+	Currency       *string       `json:"currency"`
+	PreviewPending bool          `json:"previewPending"`
+	PinnedAt       *time.Time    `json:"pinnedAt"`
+	Notes          *string       `json:"notes"`
+	BoughtAt       *time.Time    `json:"boughtAt"`
+	AddedByYou     bool          `json:"addedByYou"`
+	CreatedAt      time.Time     `json:"createdAt"`
 }
 
 func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 	var store *string
 	if item.URL != nil {
-		store = optional(weblink.Store(*item.URL))
+		store = optional(weblink.Store(*item.URL, deref(item.SiteName)))
 	}
 	return itemResponse{
 		ID:            item.ID,
@@ -73,6 +82,9 @@ func newItemResponse(item db.Item, viewer uuid.UUID) itemResponse {
 		ImageURL:      item.ImageURL,
 		URL:           item.URL,
 		Store:         store,
+		PriceCents:    item.PriceCents,
+		Currency:      item.Currency,
+		PinnedAt:      item.PinnedAt,
 		Notes:         item.Notes,
 		BoughtAt:      item.BoughtAt,
 		AddedByYou:    viewer != uuid.Nil && item.AddedBy != nil && *item.AddedBy == viewer,
@@ -96,14 +108,37 @@ func (s *Server) createItem(w http.ResponseWriter, r *http.Request) error {
 	userID := auth.FromContext(r.Context()).ID
 	params.AddedBy = &userID
 
-	item, err := s.lists.CreateItem(r.Context(), params)
+	item, err := s.lists.AddItem(r.Context(), params)
 	if isUniqueViolation(err, "items_list_external_key") {
 		return conflict("this book is already on the list")
 	}
 	if err != nil {
 		return fmt.Errorf("create item: %w", err)
 	}
-	httpjson.Write(w, http.StatusCreated, newItemResponse(item, userID))
+	if item.URL != nil {
+		s.wakePreviews()
+	}
+	res := newItemResponse(item, userID)
+	res.PreviewPending = item.URL != nil
+	httpjson.Write(w, http.StatusCreated, res)
+	return nil
+}
+
+func (s *Server) setPinned(w http.ResponseWriter, r *http.Request) error {
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemID"))
+	if err != nil {
+		return notFound("item not found")
+	}
+	userID := auth.FromContext(r.Context()).ID
+	params := db.SetItemPinnedForMemberParams{Pinned: r.Method == http.MethodPut, ID: itemID, ShareSlug: chi.URLParam(r, "slug"), UserID: userID}
+	item, err := s.lists.SetItemPinnedForMember(r.Context(), params)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return notFound("item not found")
+	}
+	if err != nil {
+		return fmt.Errorf("set item pinned: %w", err)
+	}
+	httpjson.Write(w, http.StatusOK, newItemResponse(item, userID))
 	return nil
 }
 
@@ -145,13 +180,16 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request) error {
 		return badRequest("only items added by hand can be edited")
 	}
 	userID := auth.FromContext(r.Context()).ID
-	item, err := s.lists.UpdateItemForMember(r.Context(), db.UpdateItemForMemberParams{
+	item, err := s.lists.EditItem(r.Context(), db.UpdateItemForMemberParams{
 		Title:         params.Title,
 		Authors:       params.Authors,
 		PublishedYear: params.PublishedYear,
 		ISBN:          params.ISBN,
 		URL:           params.URL,
 		Notes:         params.Notes,
+		TitleFromLink: params.TitleFromLink,
+		PriceCents:    params.PriceCents,
+		Currency:      params.Currency,
 		ID:            itemID,
 		ShareSlug:     member.List.ShareSlug,
 		UserID:        userID,
@@ -162,7 +200,12 @@ func (s *Server) updateItem(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return fmt.Errorf("update item: %w", err)
 	}
-	httpjson.Write(w, http.StatusOK, newItemResponse(item, userID))
+	if item.URL != nil {
+		s.wakePreviews()
+	}
+	res := newItemResponse(item, userID)
+	res.PreviewPending = item.URL != nil
+	httpjson.Write(w, http.StatusOK, res)
 	return nil
 }
 
@@ -192,6 +235,9 @@ func newItemParams(list db.List, body itemRequest) (db.CreateItemParams, error) 
 func bookParams(params db.CreateItemParams, body itemRequest) (db.CreateItemParams, error) {
 	if body.URL != "" {
 		return db.CreateItemParams{}, badRequest("books can't have a link")
+	}
+	if body.PriceCents != nil {
+		return db.CreateItemParams{}, badRequest("books can't have a price")
 	}
 	for _, author := range body.Authors {
 		if author = strings.TrimSpace(author); author != "" && len(params.Authors) < maxAuthors {
@@ -242,6 +288,17 @@ func manualParams(params db.CreateItemParams, body itemRequest) (db.CreateItemPa
 			return db.CreateItemParams{}, badRequest("link must be a web address starting with http:// or https://")
 		}
 		params.URL = &web
+		params.TitleFromLink = body.TitleFromLink
+	}
+	if body.PriceCents != nil {
+		if *body.PriceCents < 0 || *body.PriceCents > db.MaxPriceCents {
+			return db.CreateItemParams{}, badRequest("price must be between 0 and 1,000,000")
+		}
+		if !currencyPattern.MatchString(body.Currency) {
+			return db.CreateItemParams{}, badRequest("currency must be a 3-letter code like USD")
+		}
+		params.PriceCents = body.PriceCents
+		params.Currency = &body.Currency
 	}
 	return params, nil
 }
@@ -251,6 +308,13 @@ func clip(s string, maxRunes int) string {
 		return s
 	}
 	return strings.TrimSpace(string([]rune(s)[:maxRunes-1])) + "…"
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func optional(s string) *string {

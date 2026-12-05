@@ -28,7 +28,7 @@ func (rejectingAuthenticator) Middleware(http.Handler) http.Handler {
 func TestGetSharedList(t *testing.T) {
 	workID := "OL151798W"
 	queries := &fakeQueries{items: []db.Item{{ID: itemID, Source: db.ItemSourceOpenLibrary, ExternalID: &workID, Title: "Goodnight Moon", Authors: []string{"Margaret Wise Brown"}, CreatedAt: createdAt}}}
-	srv := httptest.NewServer(NewHandler(queries, rejectingAuthenticator{}, []string{allowedOrigin}))
+	srv := httptest.NewServer(NewHandler(queries, rejectingAuthenticator{}, queries.wake, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 
 	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/shared-lists/"+shareSlug, "")
@@ -74,7 +74,7 @@ func TestSharedListErrors(t *testing.T) {
 }
 
 func TestOtherRoutesStillNeedSignIn(t *testing.T) {
-	srv := httptest.NewServer(NewHandler(&fakeQueries{}, rejectingAuthenticator{}, []string{allowedOrigin}))
+	srv := httptest.NewServer(NewHandler(&fakeQueries{}, rejectingAuthenticator{}, func() {}, []string{allowedOrigin}))
 	t.Cleanup(srv.Close)
 
 	for _, path := range []string{"/api/v1/me", "/api/v1/lists", "/api/v1/lists/" + shareSlug} {
@@ -102,7 +102,7 @@ func TestMarkBoughtWithoutSigningIn(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			queries := &fakeQueries{}
-			srv := httptest.NewServer(NewHandler(queries, rejectingAuthenticator{}, []string{allowedOrigin}))
+			srv := httptest.NewServer(NewHandler(queries, rejectingAuthenticator{}, queries.wake, []string{allowedOrigin}))
 			t.Cleanup(srv.Close)
 
 			status, body := do(t, tt.method, boughtURL(srv.URL), "")

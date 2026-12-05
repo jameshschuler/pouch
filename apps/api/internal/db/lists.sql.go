@@ -177,7 +177,7 @@ join pouch.list_members m on m.list_id = l.id
 left join pouch.items i on i.list_id = l.id
 where m.user_id = $1
 group by l.id
-order by l.created_at desc, l.id desc
+order by l.updated_at desc, l.id desc
 `
 
 type ListListsForMemberRow struct {
@@ -205,6 +205,59 @@ func (q *Queries) ListListsForMember(ctx context.Context, userID uuid.UUID) ([]L
 			&i.List.Type,
 			&i.List.CollaboratorToken,
 			&i.ItemCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPreviewItemsForMember = `-- name: ListPreviewItemsForMember :many
+select ranked.list_id, ranked.id, ranked.title, ranked.image_url
+from (
+  select i.list_id, i.id, i.title, i.image_url,
+    row_number() over (
+      partition by i.list_id
+      order by i.bought_at is not null, i.pinned_at nulls last, i.created_at desc, i.id desc
+    ) as rank
+  from pouch.items i
+  join pouch.list_members m on m.list_id = i.list_id
+  where m.user_id = $1 and i.hidden_at is null
+) ranked
+where ranked.rank <= $2::bigint
+order by ranked.list_id, ranked.rank
+`
+
+type ListPreviewItemsForMemberParams struct {
+	UserID  uuid.UUID `json:"userId"`
+	PerList int64     `json:"perList"`
+}
+
+type ListPreviewItemsForMemberRow struct {
+	ListID   uuid.UUID `json:"listId"`
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	ImageURL *string   `json:"imageUrl"`
+}
+
+func (q *Queries) ListPreviewItemsForMember(ctx context.Context, arg ListPreviewItemsForMemberParams) ([]ListPreviewItemsForMemberRow, error) {
+	rows, err := q.db.Query(ctx, listPreviewItemsForMember, arg.UserID, arg.PerList)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPreviewItemsForMemberRow{}
+	for rows.Next() {
+		var i ListPreviewItemsForMemberRow
+		if err := rows.Scan(
+			&i.ListID,
+			&i.ID,
+			&i.Title,
+			&i.ImageURL,
 		); err != nil {
 			return nil, err
 		}

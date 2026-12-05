@@ -99,7 +99,7 @@ The MVP leaves this out on purpose (see "MVP: books"). When it comes back, it re
 ## Adding items
 
 - **From a URL:** read the page's Open Graph tags and JSON-LD product data for the title, image and price. Fall back to an LLM only when those are missing.
-  - Tried and dropped for now: Shopify shops (a lot of baby brands) answer server fetches with "429 Too Many Requests", and big stores block them too. Reading the name from the link works everywhere, so that's what ships. A preview service that fetches through real browsers (for example Microlink) is the likely way back in.
+  - Fetching the page while adding the item was tried and dropped: Shopify shops answer server fetches with "429 Too Many Requests", and big stores block them. Now the item is saved with a name read from the link, and a background job fills in the picture, price and shop name a few seconds later when the store allows it ([spec](docs/specs/link-previews.md)). A preview service that fetches through real browsers (for example Microlink) is the likely next step if too many stores block it.
   - Big stores like Amazon often block scrapers. Manual entry must work from day one.
   - Fetching user-submitted URLs lets someone make the server request internal addresses. Block private IP ranges, and limit redirects, response size and timeouts.
 - **From free text:** an LLM turns something like "Sony WH-1000XM5 headphones, black" into an item.
@@ -230,10 +230,10 @@ Small PRs, each one working end to end and under a few hundred lines.
   - The browser's built-in barcode reader (`BarcodeDetector`) isn't in Safari on iPhone, so this needs a small scanning library as a fallback.
   - Typing the ISBN by hand is the fallback when the camera can't read it.
 
-- **Link previews.** Fill in a picture, name and price from a pasted shop link with a background job. See [the spec](docs/specs/link-previews.md).
-
 - **Cache Open Library searches.** Open Library often takes 2 to 5 seconds to answer a search, and sometimes much longer. Searching through the Go API with a shared cache would make repeat searches instant for everyone. The browser already keeps results for 5 minutes, but only for that one user.
   - This changes the decision that the web app calls Open Library directly.
+
+- **Collections.** Lists that aren't for gifts, like favorite recipes or albums to listen to. They'd need a list purpose (wishlist or collection) that hides buying: no "Mark as bought", givers or prices. Later, once wishlists are solid.
 
 - **Manage links.** A screen where owners see their invite and edit links and replace a leaked one with a new one. Low priority, since sharing the wrong link is low risk for now.
 

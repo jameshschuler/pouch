@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { ErrorState } from "#/components/shared/ErrorState";
 import { Button } from "#/components/ui/button";
+import { groupByRecency } from "#/lib/lists";
 import { listsQuery } from "#/lib/queries";
 import { ImportListDialog } from "./ImportListDialog";
 import { ListCard } from "./ListCard";
@@ -13,7 +14,7 @@ export function YourLists() {
 	const { data: lists, error, isPending, refetch } = useQuery(listsQuery);
 
 	return (
-		<section className="flex flex-col gap-4">
+		<section className="flex flex-col gap-6">
 			<div className="flex items-center justify-between gap-3">
 				<h1 className="text-xl font-bold">Your lists</h1>
 				{lists && lists.length > 0 && (
@@ -40,11 +41,21 @@ export function YourLists() {
 				lists.length === 0 ? (
 					<ListsEmptyState />
 				) : (
-					<ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-						{lists.map((list) => (
-							<ListCard key={list.id} list={list} />
-						))}
-					</ul>
+					groupByRecency(lists, new Date()).map((group) => (
+						<section key={group.label} className="flex flex-col gap-3">
+							<h2 className="text-base font-medium text-muted-foreground">
+								{group.label}
+							</h2>
+							<ul
+								aria-label={group.label}
+								className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+							>
+								{group.lists.map((list) => (
+									<ListCard key={list.id} list={list} />
+								))}
+							</ul>
+						</section>
+					))
 				)
 			) : isPending ? (
 				<ListCardsSkeleton />

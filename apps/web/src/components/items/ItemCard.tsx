@@ -6,6 +6,8 @@ import { canChangeItem } from "#/lib/lists";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
 import { ItemActionsMenu } from "./ItemActionsMenu";
+import { ItemImage } from "./ItemImage";
+import { ItemSummary } from "./ItemSummary";
 
 interface ItemCardProps {
 	item: Item;
@@ -18,29 +20,31 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 	const bought = item.boughtAt !== null;
 
 	return (
-		<li className="flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4">
+		<li
+			className={cn(
+				"flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4",
+				item.pinnedAt !== null && !bought && "border-primary",
+			)}
+		>
 			{listType === "books" && <BookCover url={item.imageUrl ?? undefined} />}
+			{listType === "anything" && item.imageUrl && (
+				<ItemImage url={item.imageUrl} />
+			)}
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 flex-col gap-0.5",
 					bought && "opacity-60",
 				)}
 			>
-				<BookDetails
-					title={item.title}
-					authors={item.authors}
-					year={item.publishedYear}
-					isbn={item.isbn}
-				/>
-				{item.url && (
-					<a
-						href={item.url}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="max-w-full self-start truncate rounded-xs text-base text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-					>
-						{item.store}
-					</a>
+				{listType === "books" ? (
+					<BookDetails
+						title={item.title}
+						authors={item.authors}
+						year={item.publishedYear}
+						isbn={item.isbn}
+					/>
+				) : (
+					<ItemSummary item={item} />
 				)}
 				{item.notes && (
 					<p className="text-base break-words whitespace-pre-line text-muted-foreground">

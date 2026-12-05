@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "#/lib/api";
 import { listQuery, listsQuery } from "#/lib/queries";
-import type { ListSummary } from "#/types/api";
+import type { ListFields } from "#/types/api";
 
 export function useRenameList(slug: string) {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationFn: (title: string) =>
-			api<ListSummary>(`/lists/${encodeURIComponent(slug)}`, {
+			api<ListFields>(`/lists/${encodeURIComponent(slug)}`, {
 				method: "PATCH",
 				body: JSON.stringify({ title }),
 			}),

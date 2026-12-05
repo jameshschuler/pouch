@@ -16,6 +16,7 @@ import (
 	"github.com/jameshschuler/pouch/apps/api/internal/config"
 	"github.com/jameshschuler/pouch/apps/api/internal/db"
 	"github.com/jameshschuler/pouch/apps/api/internal/httpapi"
+	"github.com/jameshschuler/pouch/apps/api/internal/linkpreview"
 )
 
 func main() {
@@ -44,9 +45,13 @@ func run() error {
 		return fmt.Errorf("connect to database: %w", err)
 	}
 
+	store := db.NewStore(pool)
+	previews := linkpreview.NewWorker(store, linkpreview.NewFetcher(cfg.ContactEmail))
+	go previews.Run(ctx)
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           httpapi.NewHandler(db.NewStore(pool), auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), cfg.AllowedOrigins),
+		Handler:           httpapi.NewHandler(store, auth.NewSupabase(cfg.SupabaseURL, cfg.SupabasePublishableKey), previews.Wake, cfg.AllowedOrigins),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

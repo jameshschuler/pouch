@@ -35,6 +35,8 @@ type fakeQueries struct {
 	slugs      []string
 	tokens     []string
 	lists      []db.ListListsForMemberRow
+	previews   []db.ListPreviewItemsForMemberRow
+	previewArg db.ListPreviewItemsForMemberParams
 	listsUser  uuid.UUID
 	getParams  db.GetListForMemberParams
 	sharedSlug string
@@ -48,6 +50,9 @@ type fakeQueries struct {
 	deleteItem db.DeleteItemForMemberParams
 	updateItem *db.UpdateItemForMemberParams
 	updateErr  error
+	pending    []uuid.UUID
+	pinArgs    *db.SetItemPinnedForMemberParams
+	wakes      int
 	deleteList db.DeleteListForOwnerParams
 	renameList db.RenameListForOwnerParams
 	merged     [2]uuid.UUID
@@ -72,6 +77,11 @@ func (f *fakeQueries) CreateList(_ context.Context, arg db.CreateListParams) (db
 		return db.CreateListRow{}, f.err
 	}
 	return db.CreateListRow{ID: listID, Title: arg.Title, Type: arg.Type, ShareSlug: arg.ShareSlug, CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: arg.EditToken, CollaboratorToken: arg.CollaboratorToken}, nil
+}
+
+func (f *fakeQueries) ListPreviewItemsForMember(_ context.Context, arg db.ListPreviewItemsForMemberParams) ([]db.ListPreviewItemsForMemberRow, error) {
+	f.previewArg = arg
+	return f.previews, nil
 }
 
 func (f *fakeQueries) ListListsForMember(_ context.Context, userID uuid.UUID) ([]db.ListListsForMemberRow, error) {
@@ -134,7 +144,7 @@ func (f *fakeQueries) ListItemsForList(_ context.Context, listID uuid.UUID) ([]d
 	return f.items, f.err
 }
 
-func (f *fakeQueries) CreateItem(_ context.Context, arg db.CreateItemParams) (db.Item, error) {
+func (f *fakeQueries) AddItem(_ context.Context, arg db.CreateItemParams) (db.Item, error) {
 	f.newItem = &arg
 	if f.createErr != nil {
 		return db.Item{}, f.createErr
@@ -173,12 +183,32 @@ func (f *fakeQueries) DeleteItemForMember(_ context.Context, arg db.DeleteItemFo
 	return arg.ID, f.err
 }
 
-func (f *fakeQueries) UpdateItemForMember(_ context.Context, arg db.UpdateItemForMemberParams) (db.Item, error) {
+func (f *fakeQueries) EditItem(_ context.Context, arg db.UpdateItemForMemberParams) (db.Item, error) {
 	f.updateItem = &arg
 	if f.updateErr != nil {
 		return db.Item{}, f.updateErr
 	}
 	return db.Item{ID: arg.ID, Source: db.ItemSourceManual, Title: arg.Title, Authors: arg.Authors, PublishedYear: arg.PublishedYear, ISBN: arg.ISBN, URL: arg.URL, Notes: arg.Notes, AddedBy: &arg.UserID, CreatedAt: createdAt}, nil
+}
+
+func (f *fakeQueries) SetItemPinnedForMember(_ context.Context, arg db.SetItemPinnedForMemberParams) (db.Item, error) {
+	f.pinArgs = &arg
+	if f.updateErr != nil {
+		return db.Item{}, f.updateErr
+	}
+	item := db.Item{ID: arg.ID, Source: db.ItemSourceManual, Title: "Wooden stacking rings", Authors: []string{}, CreatedAt: createdAt}
+	if arg.Pinned {
+		item.PinnedAt = &createdAt
+	}
+	return item, nil
+}
+
+func (f *fakeQueries) ListPendingPreviews(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+	return f.pending, nil
+}
+
+func (f *fakeQueries) wake() {
+	f.wakes++
 }
 
 func (f *fakeQueries) JoinListByToken(_ context.Context, arg db.JoinListByTokenParams) (string, error) {
@@ -338,9 +368,18 @@ func TestCreateListAllowsMaxLengthTitle(t *testing.T) {
 }
 
 func TestListLists(t *testing.T) {
-	queries := &fakeQueries{lists: []db.ListListsForMemberRow{
-		{List: db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, ItemCount: 12},
-	}}
+	cover := "https://covers.openlibrary.org/b/id/35556-M.jpg"
+	otherList := uuid.MustParse("2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e")
+	queries := &fakeQueries{
+		lists: []db.ListListsForMemberRow{
+			{List: db.List{ID: listID, Title: "Bedtime books", Type: db.ListTypeBooks, ShareSlug: "k3x9QaB2cD", CreatedAt: createdAt, UpdatedAt: updatedAt, EditToken: editToken}, ItemCount: 12},
+			{List: db.List{ID: otherList, Title: "Empty", Type: db.ListTypeAnything, ShareSlug: "m4y0RbC3dE", CreatedAt: createdAt, UpdatedAt: createdAt}},
+		},
+		previews: []db.ListPreviewItemsForMemberRow{
+			{ListID: listID, ID: itemID, Title: "Goodnight Moon", ImageURL: &cover},
+			{ListID: listID, ID: otherList, Title: "Hand-made book"},
+		},
+	}
 	srv := newTestServerWith(t, queries)
 
 	status, body := do(t, http.MethodGet, srv.URL+"/api/v1/lists", "")
@@ -351,7 +390,11 @@ func TestListLists(t *testing.T) {
 	if queries.listsUser != testUser.ID {
 		t.Errorf("user = %s, want %s", queries.listsUser, testUser.ID)
 	}
-	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","itemCount":12}]`
+	if queries.previewArg != (db.ListPreviewItemsForMemberParams{UserID: testUser.ID, PerList: previewItemsPerList}) {
+		t.Errorf("preview params = %+v", queries.previewArg)
+	}
+	want := `[{"id":"0b9a3f6e-2c1d-4e5f-8a7b-9c0d1e2f3a4b","title":"Bedtime books","type":"books","shareSlug":"k3x9QaB2cD","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-30T14:05:00Z","itemCount":12,"preview":[{"id":"5d2c8e1a-7b3f-4a6d-9e0c-1f2a3b4c5d6e","title":"Goodnight Moon","imageUrl":"https://covers.openlibrary.org/b/id/35556-M.jpg"},{"id":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","title":"Hand-made book","imageUrl":null}]},` +
+		`{"id":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","title":"Empty","type":"anything","shareSlug":"m4y0RbC3dE","createdAt":"2026-11-28T09:30:00Z","updatedAt":"2026-11-28T09:30:00Z","itemCount":0,"preview":[]}]`
 	if body != want {
 		t.Errorf("body = %s, want %s", body, want)
 	}
