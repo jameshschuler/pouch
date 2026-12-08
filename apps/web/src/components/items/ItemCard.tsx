@@ -7,6 +7,7 @@ import { canChangeItem } from "#/lib/lists";
 import { addedByName } from "#/lib/members";
 import type { Item, ListType, Viewer } from "#/types/api";
 import { BoughtButton } from "./BoughtButton";
+import { CopyItemLinkButton } from "./CopyItemLinkButton";
 import { ItemActionsMenu } from "./ItemActionsMenu";
 import { ItemImage } from "./ItemImage";
 import { ItemSummary } from "./ItemSummary";
@@ -30,9 +31,7 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 			)}
 		>
 			{listType === "books" && <BookCover url={item.imageUrl ?? undefined} />}
-			{listType === "anything" && item.imageUrl && (
-				<ItemImage url={item.imageUrl} />
-			)}
+			{listType === "anything" && <ItemImage url={item.imageUrl} />}
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 flex-col gap-0.5",
@@ -61,16 +60,26 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 					</p>
 				)}
 			</div>
-			{viewer === "giver" ? (
-				<BoughtButton item={item} slug={slug} />
-			) : (
-				<ItemActionsMenu
-					item={item}
-					slug={slug}
-					listType={listType}
-					canChange={canChangeItem(viewer, item)}
-				/>
-			)}
+			<div
+				className={cn(
+					"flex shrink-0 gap-1",
+					viewer === "giver"
+						? "flex-col-reverse items-end self-center"
+						: "items-start",
+				)}
+			>
+				{item.url && <CopyItemLinkButton url={item.url} />}
+				{viewer === "giver" ? (
+					<BoughtButton item={item} slug={slug} />
+				) : (
+					<ItemActionsMenu
+						item={item}
+						slug={slug}
+						listType={listType}
+						canChange={canChangeItem(viewer, item)}
+					/>
+				)}
+			</div>
 		</li>
 	);
 }
