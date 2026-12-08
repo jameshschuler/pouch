@@ -240,6 +240,14 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 - **Collections.** Lists that aren't for gifts, like favorite recipes or albums to listen to. They'd need a list purpose (wishlist or collection) that hides buying: no "Mark as purchased", givers or prices. Later, once wishlists are solid.
 
+- **Album lists.** A list type for albums, added by search like books. Spotify and Apple Music links are recognized, and each album links to both services, so everyone opens it in the app they use. Odesli (song.link) can convert links between services. Albums can be a wishlist (vinyl, gift cards) or a collection (to listen to), so this likely waits for collections.
+
+- **Movie lists.** A list type for movies, added by search (TMDB has a free API). Same question as albums: a wishlist of things to buy, or a list to watch, which is a collection.
+
+- **Import from notes.** Paste a list from the Notes app or anywhere else, one item per line, and each line becomes an item. Lines that are links get a name from the link and a preview, like adding them by hand.
+
+- **Landing page.** A page for people who aren't signed in yet: what Pouch is, a few screenshots, and one button to start a list. Today the first visit drops people straight into an empty Your lists.
+
 - **Privacy, terms and contact.** A short privacy page and terms, and a footer with a contact link. People expect these before they share family lists.
 
 - **Undo instead of confirm.** Removing an item or unmarking it as purchased shows a short "Undo" message instead of a confirm dialog. It's faster, and mistakes are easy to take back.
