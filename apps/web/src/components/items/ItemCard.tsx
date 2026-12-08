@@ -30,9 +30,7 @@ export function ItemCard({ item, slug, viewer, listType }: ItemCardProps) {
 			)}
 		>
 			{listType === "books" && <BookCover url={item.imageUrl ?? undefined} />}
-			{listType === "anything" && item.imageUrl && (
-				<ItemImage url={item.imageUrl} />
-			)}
+			{listType === "anything" && <ItemImage url={item.imageUrl} />}
 			<div
 				className={cn(
 					"flex min-w-0 flex-1 flex-col gap-0.5",
