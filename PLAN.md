@@ -169,7 +169,7 @@ Mobile first, with a real desktop layout. On a phone it should feel like an app,
 - **Width.** Full width on a phone. On a desktop the content area is up to 1024px (`max-w-5xl`), and the header lines up with it.
 - **Slim top bar** with "Pouch", linking home. No bottom tab bar until there's a second section to switch to.
 - **Screens:**
-  - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. An empty state that explains what a list is for.
+  - **Your lists** (`/`): one card per list with its title, type and item count. One column on a phone, two on a tablet, three on a desktop. New visitors, whose browser has no session yet, see a landing page instead: what Pouch is, an example list, how it works, and "Start a list" and "Import a list". Viewing it doesn't create an anonymous session; starting a list does. The server renders the landing page, so search engines and link previews see it, and a tiny script in `<head>` hides it before paint for returning visitors. Returning visitors with no lists see a short empty state.
   - **List** (`/lists/:slug`): the title and the items, in one column on every screen. Purchased items sit in their own "Purchased" section at the bottom. The address uses the list's 10-character share code, not its database ID. Only members can open it, so seeing it in someone's address bar doesn't give access.
   - **Share page** (`/l/:slug`): the read-only list for givers. Anyone with the link can open it without logging in. It's rendered on the server, so chat apps show the title, item count and the newest item's picture in their link preview. The list page's Share button copies this link.
 - **Dialogs** for "New list" and "Add item". On a phone they fill the screen like an app sheet, since a small centered popup is cramped there. On a desktop they're a centered dialog up to 512px wide.
@@ -245,8 +245,6 @@ Small PRs, each one working end to end and under a few hundred lines.
 - **Movie lists.** A list type for movies, added by search (TMDB has a free API). Same question as albums: a wishlist of things to buy, or a list to watch, which is a collection.
 
 - **Import from notes.** Paste a list from the Notes app or anywhere else, one item per line, and each line becomes an item. Lines that are links get a name from the link and a preview, like adding them by hand.
-
-- **Landing page.** A page for people who aren't signed in yet: what Pouch is, a few screenshots, and one button to start a list. Today the first visit drops people straight into an empty Your lists.
 
 - **Privacy, terms and contact.** A short privacy page and terms, and a footer with a contact link. People expect these before they share family lists.
 
