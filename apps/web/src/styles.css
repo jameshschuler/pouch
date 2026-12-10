@@ -112,3 +112,7 @@
     word-spacing: 0.08em;
   }
 }
+
+[data-session] [data-landing] {
+  display: none;
+}

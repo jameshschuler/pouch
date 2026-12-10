@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 
 import { AppHeader } from "#/components/layout/AppHeader";
+import { sessionHintScript } from "#/lib/session-hint";
 import { themeColors, themeScript } from "#/lib/theme";
 import appCss from "../styles.css?url";
 
@@ -44,7 +45,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 			{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 			{ rel: "manifest", href: "/manifest.webmanifest" },
 		],
-		scripts: [{ children: themeScript }],
+		scripts: [{ children: themeScript }, { children: sessionHintScript }],
 	}),
 	shellComponent: RootDocument,
 });
