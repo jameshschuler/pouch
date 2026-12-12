@@ -29,8 +29,8 @@ services:
     plan: free
     branch: main
     rootDir: apps/web
-    buildCommand: corepack enable pnpm && pnpm install --frozen-lockfile && pnpm build
-    startCommand: pnpm start
+    buildCommand: corepack pnpm install --frozen-lockfile && corepack pnpm build
+    startCommand: node .output/server/index.mjs
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
