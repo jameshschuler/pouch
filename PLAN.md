@@ -254,6 +254,11 @@ Small PRs, each one working end to end and under a few hundred lines.
 
 - **A better share page for givers.** Show who the list is for and an optional note from the owner. Let givers add their name when they mark something purchased, so the family knows who's getting what.
 
+- **Sizes and favorite colors.** Save sizes (shoes, shirts, pants and so on) and favorite colors, and show them to givers on the share page, so they can buy clothes without asking.
+  - Save them on the account for the owner's own lists. Many lists are for someone else, like a child, so each list chooses: show the owner's saved sizes, or its own sizes for the person it's for. Never show the owner's sizes on a list unless they pick that, or a child's list would show a parent's shoe size.
+  - Kids outgrow sizes fast, so show when the sizes were last updated.
+  - Sizes are free text ("10 toddler", "M", "32x30"). Size systems differ too much by country and brand to make them dropdowns.
+
 ## Decided
 
 - Every list is a wishlist. No bookshelves or collections.
