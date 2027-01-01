@@ -8,6 +8,6 @@
     "dev:web": "pnpm --dir apps/web dev"
   },
   "devDependencies": {
-    "concurrently": "10.0.7"
+    "concurrently": "10.1.0"
   }
 }
